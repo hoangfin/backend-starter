@@ -71,21 +71,31 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.46
     restart: unless-stopped
-    environment:
-      AWS_ACCESS_KEY_ID: 'dev-only-s3-access-key'
-      AWS_SECRET_ACCESS_KEY: 'dev-only-s3-secret-key'
-    command: server -s3 -dir=/data
+    env_file: .env
+    command: server -s3 -s3.autoCreateBucket=false
     ports:
       - '8333:8333'
-      - '9333:9333'
     volumes:
       - seaweedfs-data:/data
     healthcheck:
-      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:9333/cluster/status && curl -s -o /dev/null http://127.0.0.1:8333/']
+      test: ['CMD-SHELL', 'curl -s -o /dev/null http://127.0.0.1:8333/']
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  seaweedfs-init:
+    image: chrislusf/seaweedfs:4.46
+    restart: 'no'
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      S3_ENDPOINT: 'http://seaweedfs:8333'
+    volumes:
+      - ./scripts/storage-init.sh:/storage-init.sh:ro
+    entrypoint: ['/bin/sh', '/storage-init.sh']
 
 volumes:
   postgres-data:
