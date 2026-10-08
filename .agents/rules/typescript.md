@@ -39,6 +39,7 @@ const handlers = {
 ## Null and undefined
 
 - Model absence explicitly and follow the project's convention, such as `Promise<User | null>` for lookups. Don't mix `null` and `undefined` for the same meaning.
+- Never write `undefined` as a value; the linter rejects it. Use `null` for absence in our own code. Check values that may be `undefined` (env vars, optional parameters, `Map.get`) with `x == null`, `??` or `?.`. To leave out an optional field of a third-party API, omit the property instead of passing `undefined`: `...(endpoint && { endpoint })`.
 - Don't collapse distinct domain states (missing, empty, unknown, invalid) into `null` or `undefined` when they mean different things.
 
 ## Unions and enums
@@ -61,7 +62,7 @@ type UserRole = (typeof userRoles)[number];
 
 ## Errors
 
-- Don't swallow errors (`catch { return undefined; }`) unless failure genuinely means absence, and don't catch just to rethrow unchanged.
+- Don't swallow errors (`catch { return null; }`) unless failure genuinely means absence, and don't catch just to rethrow unchanged.
 - When translating an error, keep the original: `new DomainError('Failed to create user', { cause: error })`.
 - Don't let low-level infrastructure errors escape through a module's public boundary; translate them at the boundary where they become meaningful. Follow the project's error conventions.
 

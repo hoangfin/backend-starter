@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "rules": {
+    "no-undefined": "error",
     "typescript/no-explicit-any": "off",
     "typescript/no-floating-promises": "error"
   },
