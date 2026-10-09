@@ -1,11 +1,21 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
   "rules": {
+    "import/no-cycle": "error",
     "no-undefined": "error",
     "typescript/no-explicit-any": "off",
     "typescript/no-floating-promises": "error"
   },
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.entity.ts"],
+      "rules": {
+        "import/no-cycle": "off"
+      }
+    }
+  ]
 }
