@@ -16,6 +16,54 @@
       "rules": {
         "import/no-cycle": "off"
       }
+    },
+    {
+      "files": ["src/common/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^\\.\\.?/(.*/)?(modules|infrastructure)/",
+                "message": "common/ must not import modules/ or infrastructure/ (project-structure.md section 3)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/infrastructure/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^\\.\\.?/(.*/)?modules/",
+                "message": "infrastructure/ must not import modules/ (project-structure.md section 3)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/**", "test/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^\\.\\.?/(.*/)?infrastructure/[^/]+/([^/]+/|[^/]+\\.config\\.js$)",
+                "message": "Import only an area's <area>.module.ts, <area>.service.ts or <area>.interface.ts (infrastructure.md section 3)."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
