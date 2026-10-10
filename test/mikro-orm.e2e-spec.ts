@@ -1,7 +1,8 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { MikroORM } from '@mikro-orm/postgresql';
 import { AppModule } from './../src/app.module.js';
+import { configureApp } from './../src/configure-app.js';
 
 async function createApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -9,12 +10,8 @@ async function createApp(): Promise<INestApplication> {
   }).compile();
 
   const app = moduleRef.createNestApplication();
-  app.setGlobalPrefix('api');
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
-
+  await configureApp(app);
   await app.init();
-
-  await app.get(MikroORM).connect();
 
   return app;
 }
