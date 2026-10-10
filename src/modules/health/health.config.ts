@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 
-export default registerAs('shutdown', () => {
+export default registerAs('health', () => {
   const timeoutMs = Number(process.env.GRACEFUL_SHUTDOWN_TIMEOUT_MS ?? 0);
 
   return {

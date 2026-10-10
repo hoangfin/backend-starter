@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
 import { HealthController } from './health.controller.js';
-import shutdownConfig from '../config/shutdown.config.js';
+import healthConfig from './health.config.js';
 
 @Module({
-  imports: [TerminusModule.forRootAsync(shutdownConfig.asProvider())],
+  imports: [TerminusModule.forRootAsync(healthConfig.asProvider())],
   controllers: [HealthController],
 })
 export class HealthModule {}
