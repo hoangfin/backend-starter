@@ -34,15 +34,11 @@ describe('MikroORM (e2e)', () => {
   });
 
   it('connects to the database', async () => {
-    await expect(orm.checkConnection())
-      .resolves
-      .toMatchObject({ ok: true });
+    await expect(orm.checkConnection()).resolves.toMatchObject({ ok: true });
   });
 
   it('has no pending migrations', async () => {
-    await expect(orm.migrator.getPending())
-      .resolves
-      .toEqual([]);
+    await expect(orm.migrator.getPending()).resolves.toEqual([]);
   });
 
   it('closes the connection when the app closes', async () => {

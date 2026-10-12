@@ -23,10 +23,6 @@ export class HealthController {
   @Get('ready')
   @HealthCheck()
   ready(): Promise<HealthCheckResult> {
-    return this.health.check([
-      () => this.db
-        .pingCheck('database')
-        .withTimeout(1000),
-    ]);
+    return this.health.check([() => this.db.pingCheck('database').withTimeout(1000)]);
   }
 }

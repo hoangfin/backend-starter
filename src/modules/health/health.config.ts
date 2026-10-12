@@ -4,8 +4,6 @@ export default registerAs('health', () => {
   const timeoutMs = Number(process.env.GRACEFUL_SHUTDOWN_TIMEOUT_MS ?? 0);
 
   return {
-    gracefulShutdownTimeoutMs: Number.isFinite(timeoutMs)
-      ? timeoutMs
-      : 0
+    gracefulShutdownTimeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : 0,
   };
 });
