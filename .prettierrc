@@ -1,4 +1,6 @@
 {
   "singleQuote": true,
-  "trailingComma": "all"
+  "trailingComma": "all",
+  "experimentalOperatorPosition": "start",
+  "printWidth": 100
 }
