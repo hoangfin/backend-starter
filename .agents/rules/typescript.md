@@ -64,6 +64,7 @@ type UserRole = (typeof userRoles)[number];
 
 - Don't swallow errors (`catch { return null; }`) unless failure genuinely means absence, and don't catch just to rethrow unchanged.
 - When translating an error, keep the original: `new DomainError('Failed to create user', { cause: error })`.
+- When logging an error, pass the error object itself to the logger, not only its `message` or `stack`, so its own fields (such as `code`) and its `cause` chain are kept. Check that the logger prints them: `error.stack` and `JSON.stringify(error)` drop both.
 - Don't let low-level infrastructure errors escape through a module's public boundary; translate them at the boundary where they become meaningful. Follow the project's error conventions.
 
 ## Runtime validation and configuration
