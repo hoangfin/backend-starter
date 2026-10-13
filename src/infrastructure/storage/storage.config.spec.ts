@@ -34,6 +34,18 @@ describe('storageConfig', () => {
     });
   });
 
+  it('treats a missing S3_ENDPOINT as unset', () => {
+    delete process.env.S3_ENDPOINT;
+
+    expect(storageConfig()).toMatchObject({ endpoint: null });
+  });
+
+  it('treats a missing S3_FORCE_PATH_STYLE as false', () => {
+    delete process.env.S3_FORCE_PATH_STYLE;
+
+    expect(storageConfig()).toMatchObject({ forcePathStyle: false });
+  });
+
   it('converts S3_FORCE_PATH_STYLE=false to false', () => {
     vi.stubEnv('S3_FORCE_PATH_STYLE', 'false');
 
