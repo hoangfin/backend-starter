@@ -35,11 +35,7 @@ class StorageEnvironment {
   @IsBoolean()
   S3_FORCE_PATH_STYLE: boolean = false;
 
-  @Transform(({ value }) =>
-    typeof value === 'string'
-      ? value.replace(/\/+$/, '')
-      : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\/+$/, '') : value))
   @IsUrl({
     protocols: ['http', 'https'],
     require_protocol: true,
@@ -56,9 +52,7 @@ export default registerAs('storage', () => {
   const errors = validateSync(env);
 
   if (errors.length > 0) {
-    const messages = errors.flatMap((error) =>
-      Object.values(error.constraints ?? {}),
-    );
+    const messages = errors.flatMap((error) => Object.values(error.constraints ?? {}));
 
     throw new Error(`Invalid storage config:\n- ${messages.join('\n- ')}`);
   }

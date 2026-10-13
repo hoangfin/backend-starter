@@ -8,9 +8,7 @@ const nextLine = String.fromCharCode(0x85);
 
 describe('StorageKey', () => {
   it('keeps a valid key as it is', () => {
-    expect(StorageKey.parse('public/avatars/user-1.png').value).toBe(
-      'public/avatars/user-1.png',
-    );
+    expect(StorageKey.parse('public/avatars/user-1.png').value).toBe('public/avatars/user-1.png');
   });
 
   it('accepts a key of exactly 1024 bytes', () => {
@@ -31,8 +29,16 @@ describe('StorageKey', () => {
     ['an empty key', '', 'it is empty'],
     ['a key over 1024 bytes', 'k'.repeat(1025), 'longer than 1024 bytes'],
     ['a key over 1024 bytes in multibyte characters', 'é'.repeat(513), 'longer than 1024 bytes'],
-    ['a key with a lone high surrogate', `public/a${loneHighSurrogate}.png`, 'not well-formed Unicode'],
-    ['a key with a lone low surrogate', `public/a${loneLowSurrogate}.png`, 'not well-formed Unicode'],
+    [
+      'a key with a lone high surrogate',
+      `public/a${loneHighSurrogate}.png`,
+      'not well-formed Unicode',
+    ],
+    [
+      'a key with a lone low surrogate',
+      `public/a${loneLowSurrogate}.png`,
+      'not well-formed Unicode',
+    ],
     ['a key with a newline', 'public/a\nb.txt', 'control character'],
     ['a key with a NUL character', `public/a${String.fromCharCode(0)}b.txt`, 'control character'],
     ['a key with a DEL character', `public/a${del}b.txt`, 'control character'],

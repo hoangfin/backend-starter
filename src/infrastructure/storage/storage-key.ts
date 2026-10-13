@@ -26,9 +26,7 @@ export class StorageKey {
     }
 
     if (Buffer.byteLength(value) > StorageKey.MAX_BYTES) {
-      throw new InvalidStorageKeyException(
-        `it is longer than ${StorageKey.MAX_BYTES} bytes`,
-      );
+      throw new InvalidStorageKeyException(`it is longer than ${StorageKey.MAX_BYTES} bytes`);
     }
 
     if (/\p{Cc}/u.test(value)) {
@@ -36,9 +34,7 @@ export class StorageKey {
     }
 
     if (StorageKey.hasForbiddenSegment(value)) {
-      throw new InvalidStorageKeyException(
-        'it has an empty, "." or ".." path segment',
-      );
+      throw new InvalidStorageKeyException('it has an empty, "." or ".." path segment');
     }
 
     return new StorageKey(value);
@@ -47,9 +43,7 @@ export class StorageKey {
   private static hasForbiddenSegment(value: string): boolean {
     const segments = value.split('/');
 
-    return segments.some((segment) =>
-      StorageKey.FORBIDDEN_SEGMENTS.has(segment),
-    );
+    return segments.some((segment) => StorageKey.FORBIDDEN_SEGMENTS.has(segment));
   }
 
   get isPublic(): boolean {
