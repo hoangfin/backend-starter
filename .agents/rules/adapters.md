@@ -23,9 +23,9 @@ An adapter is an infrastructure area's provider-specific code (`infrastructure.m
 
 ## The adapter
 
-- In a service area, the adapter implements the area's contract with `implements <Area>Adapter`, not `extends`, so it inherits nothing (`infrastructure.md` section 4). In a contract area, it implements the `common/` contract.
+- In a service area, the adapter implements the area's contract with `implements <Area>Adapter`, not `extends`, so it inherits nothing (`infrastructure.md` section 4). In a shared-contract implementation area, it implements the `common/` contract.
 - Inject the client with `@Inject(<PROVIDER>_<AREA>_CLIENT)`.
-- Take and return app-owned types, never the SDK's request, response or error types. In a service area, use `<area>.interface.ts`; in a contract area, use the types defined by the `common/` contract.
+- Take and return app-owned types, never the SDK's request, response or error types. In a service area, use `<area>.interface.ts`; in a shared-contract implementation area, use the types defined by the `common/` contract.
 - Map the provider's values (statuses, states, codes) to the area's own. A value the area doesn't know, such as a status the provider added later, becomes an explicit unknown or an error, never passed through.
 - Catch SDK failures in one wrapper that every SDK call goes through, not in a `try`/`catch` per operation, and rethrow each as the area's exception from `exceptions/`. Make the wrapper a module-level function when it uses no instance state, and a private method when it does. Use a fixed message naming the operation (`Failed to store object`), never the key or other input, and keep the original as `cause`.
 - Mark whether a later attempt can succeed (throttling, transient server faults, timeouts, dropped connections) or can't (permissions, missing resources, invalid input). Immediate retries have already happened by then, so this tells callers whether to try again later, not now. Classify with the SDK's own public error classifiers when it has them, declaring their package as a direct dependency, rather than a hand-written list of codes, so the classification agrees with the SDK's own retries. If classification itself throws, mark the failure as not retryable: never let the classifier's error replace the original.
