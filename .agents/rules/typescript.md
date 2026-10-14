@@ -60,6 +60,15 @@ type UserRole = (typeof userRoles)[number];
 - Run independent async work with `Promise.all`, after checking that ordering, rate limits, and transaction semantics allow it.
 - Prefer non-mutating transformations for shared data, and use `Map` or `Set` where lookups matter.
 
+## Naming
+
+- Name functions and methods with a clear verb phrase that describes their behavior (`buildPublicUrl`, `parseKey`, `sendInvite`).
+- Prefer a verb that says how the value is obtained over a generic `get`: `build` (assembled locally), `parse`, `find` (may return nothing), `fetch` or `load` (does I/O). A `getX()` method reads too much like a `get x` getter.
+- Name boolean-returning functions and methods as predicates, usually with prefixes such as `is`, `has`, `can`, `should`, or `supports` (`isPublic`, `hasAccess`, `canRetry`, `shouldRetry`). Use established predicate names such as `contains`, `matches`, or `equals` where appropriate.
+- Use `toX` for methods that return a converted representation of the object they are called on (`toUrlPath`, `toJSON`).
+- Use a getter only for a cheap value with no side effects that can't fail, and name it like a property, using a noun or adjective (`get isPublic()`). Anything that takes an argument, does I/O or can throw is a method named with a verb (`buildPublicUrl(key)`).
+- Preserve names required by frameworks, interfaces, or protocols, including lifecycle hooks, even when they don't follow these conventions.
+
 ## Errors
 
 - Don't swallow errors (`catch { return null; }`) unless failure genuinely means absence, and don't catch just to rethrow unchanged.
