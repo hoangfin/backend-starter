@@ -8,7 +8,16 @@
     "import/no-cycle": "error",
     "no-undefined": "error",
     "typescript/no-explicit-any": "off",
-    "typescript/no-floating-promises": "error"
+    "typescript/no-floating-promises": "error",
+    "guard-for-in": "error",
+    "no-labels": "error",
+    "prefer-const": "error",
+    "no-lonely-if": "error",
+    "max-depth": ["error", 4],
+    "no-param-reassign": "error",
+    "no-await-in-loop": "warn",
+    "typescript/prefer-for-of": "error",
+    "typescript/switch-exhaustiveness-check": "error"
   },
   "env": {
     "node": true
