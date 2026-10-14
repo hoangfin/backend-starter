@@ -69,8 +69,15 @@
           {
             "patterns": [
               {
-                "regex": "^\\.\\.?/(.*/)?infrastructure/[^/]+/([^/]+/|[^/]+\\.config\\.js$)",
-                "message": "Import only an area's <area>.module.ts, <area>.service.ts or <area>.interface.ts (infrastructure.md section 3)."
+                "group": [
+                  "**/infrastructure/*/*/**",
+                  "!**/infrastructure/*/exceptions/**"
+                ],
+                "message": "An area's subfolders are private except exceptions/."
+              },
+              {
+                "regex": "^\\.\\.?/(.*/)?infrastructure/[^/]+/[^/]+\\.config\\.js$",
+                "message": "An area's <area>.config.ts is private."
               }
             ]
           }
