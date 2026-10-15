@@ -54,6 +54,16 @@ Swagger UI is available at `/api/docs`, and the OpenAPI JSON document at
 `/api/docs-json`. Both use the same host and port as the app. The documented API
 routes include the `/api/v1` prefix.
 
+## Formatting
+
+```bash
+# format TypeScript source and tests with dprint
+$ npm run format
+
+# check formatting without changing files
+$ npm run format:check
+```
+
 ## Run tests
 
 ```bash
