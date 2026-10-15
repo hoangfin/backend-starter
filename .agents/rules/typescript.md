@@ -56,6 +56,7 @@ type UserRole = (typeof userRoles)[number];
 
 ## Functions, async, and collections
 
+- Use well-named intermediate variables to separate distinct steps when nested calls make an expression difficult to read. Keep straightforward expressions inline.
 - Use an object parameter when a function takes several related or optional arguments.
 - Run independent async work with `Promise.all`, after checking that ordering, rate limits, and transaction semantics allow it.
 - Prefer non-mutating transformations for shared data, and use `Map` or `Set` where lookups matter.
