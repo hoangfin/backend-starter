@@ -1,0 +1,7 @@
+export const MIN_PAGINATION_PAGE = 1;
+export const DEFAULT_PAGINATION_PAGE = 1;
+export const MAX_PAGINATION_PAGE = 10000;
+
+export const MIN_PAGINATION_LIMIT = 1;
+export const DEFAULT_PAGINATION_LIMIT = 20;
+export const MAX_PAGINATION_LIMIT = 100;
