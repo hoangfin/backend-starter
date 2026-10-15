@@ -21,18 +21,26 @@ paths:
 - Never call a real external service. Code that talks to a boundary directly (a repository, an API client) is tested against a real local instance of it (an emulator or container), or against a fake when none exists.
 - Don't mock so heavily that a test type-checks but no longer exercises real behavior.
 - A test that boots the whole app builds it with the same setup function the production entry point calls, rather than repeating that setup, so it runs what production runs.
-- Test error paths and edge cases (empty input, boundary values, unauthorized, not found), not only the happy path.
+- Cover each unit's meaningful behaviors, boundaries and error paths, including successful results, empty input, unauthorized access and missing resources.
+- There is no fixed minimum number of test cases per spec file; don't add redundant cases to meet a numeric target.
 
 ## Structure and assertions
 
-- Each test checks one behavior, and its name states the scenario and the expected outcome. Use the test runner's parameterized tests for table-driven cases instead of loops or conditionals inside a test.
+- Each test checks one behavior, and its name states the scenario and the expected outcome.
 - Every test asserts something. Assert specific values and error types, not just that a value is truthy or that something throws.
 - Await every promise a test starts, assertions included. A test can finish before an unawaited promise settles, and then pass whatever that promise does.
 - Wait for a condition with a timeout, never a fixed sleep. Under fake timers, advance the clock instead of waiting.
 
+## Parameterized tests
+
+- Use `it()` for individual tests and `it.each()` for cases that share the same test logic, keeping naming consistent across the repository. Use parameterized tests instead of loops or conditionals inside a test.
+- Define related cases in a typed `cases` array. Use `params` and `expected` for input/output cases, and a descriptive `scenario` when values alone don't explain the behavior.
+- Give each case a distinct test name using placeholders such as `$scenario` or `$params.total`.
+- Each entry passed to `it.each()` is a separate test case. Group only cases that exercise the same behavior and assertions.
+
 ## Test doubles
 
-- Provide a test double through the same dependency-injection mechanism production code uses, not by patching imports or globals. If a dependency can't be injected, make it injectable (wrap it, or inject a factory) rather than patching it. The one exception is the test runner's fake timers.
+- Provide test doubles through production's dependency-injection mechanism rather than patching imports or globals. Exceptions are the test runner's fake timers and scoped environment changes when testing configuration or SDK environment resolution. Restore those changes in teardown or `finally`.
 - Type a test double against the real dependency's interface, so it stops compiling when that interface changes.
 - Check calls to a test double only when the call is the behavior (an email was sent, an event was published). Otherwise assert on the outcome.
 
