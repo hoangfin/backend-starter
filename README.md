@@ -29,6 +29,12 @@
 
 ```bash
 $ npm install
+
+# local config, read by the app and docker compose
+$ cp .env.example .env
+
+# start all docker services
+$ docker compose up -d
 ```
 
 ## Compile and run the project
