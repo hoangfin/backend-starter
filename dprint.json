@@ -8,7 +8,7 @@
     "semiColons": "always",
     "trailingCommas": "onlyMultiLine",
     "binaryExpression.operatorPosition": "nextLine",
-    "arrayExpression.preferSingleLine": true,
+    "arrayExpression.preferSingleLine": false,
     "objectExpression.preferSingleLine": false,
     "objectExpression.trailingCommas": "never",
     "module.sortImportDeclarations": "maintain",
