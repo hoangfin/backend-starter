@@ -63,6 +63,7 @@ type UserRole = (typeof userRoles)[number];
 
 ## Expression layout
 
+- Place each parameter decorator on its own line directly above the parameter. Separate decorated constructor parameters with one blank line.
 - For chains of two or more method calls, put the receiver on its own line and each chained call on a separate indented line. Keep property access belonging to the receiver together, such as `this.users`. Keep any leading `return` or `await` on the receiver's line.
 - Write object literals containing two or more properties across multiple lines, with one property per line. Single-property objects may remain inline.
 
