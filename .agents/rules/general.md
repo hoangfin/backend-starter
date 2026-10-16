@@ -17,7 +17,10 @@
 
 ## Formatting
 
-- Put a blank line before and after any statement that spans multiple lines, such as a wrapped import or a multi-line array or object, except at the start or end of a block. The formatter keeps these blank lines but doesn't add them.
+- Follow the applicable layout rules when generating or editing code, preserving intentional line breaks.
+- Don't automatically run a formatter after generating or editing code, including generated migrations and skill workflows. Run formatting commands only when the user explicitly requests formatting.
+- Read-only formatting checks may be used for validation. If the formatter conflicts with an applicable layout rule, report the conflict instead of rewriting the code to satisfy it.
+- Put a blank line before and after any statement that spans multiple lines, such as a wrapped import or a multi-line array or object, except at the start or end of a block.
 
 ## Comments
 
@@ -31,5 +34,5 @@
 
 ## Before finishing
 
-- Run the type checker if the project has one, the relevant tests, and the linter and formatter through the project's own scripts, narrowest checks first. If a check can't be run, say so instead of assuming it passes.
+- Run the type checker if the project has one, the relevant tests, and the linter through the project's own scripts, narrowest checks first. If a check can't be run, say so instead of assuming it passes.
 - Review the change against the rules for the files it touches, and for unnecessary complexity and unrelated refactoring.
