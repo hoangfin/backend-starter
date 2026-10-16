@@ -57,7 +57,7 @@ routes include the `/api/v1` prefix.
 ## Formatting
 
 ```bash
-# format TypeScript source and tests with dprint
+# format TypeScript source and tests with Oxfmt
 $ npm run format
 
 # check formatting without changing files

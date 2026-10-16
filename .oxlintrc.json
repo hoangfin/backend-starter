@@ -1,27 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
-  "jsPlugins": ["@stylistic/eslint-plugin"],
   "options": {
     "typeAware": true
   },
   "rules": {
-    "@stylistic/object-curly-newline": [
-      "error",
-      {
-        "ObjectExpression": {
-          "minProperties": 2,
-          "multiline": true,
-          "consistent": true
-        }
-      }
-    ],
-    "@stylistic/object-property-newline": [
-      "error",
-      {
-        "allowAllPropertiesOnSameLine": false
-      }
-    ],
     "import/no-cycle": "error",
     "no-undefined": "error",
     "typescript/no-explicit-any": "off",
@@ -86,10 +69,7 @@
           {
             "patterns": [
               {
-                "group": [
-                  "**/infrastructure/*/*/**",
-                  "!**/infrastructure/*/exceptions/**"
-                ],
+                "group": ["**/infrastructure/*/*/**", "!**/infrastructure/*/exceptions/**"],
                 "message": "An area's subfolders are private except exceptions/."
               },
               {
