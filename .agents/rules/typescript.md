@@ -57,9 +57,39 @@ type UserRole = (typeof userRoles)[number];
 ## Functions, async, and collections
 
 - Use well-named intermediate variables to separate distinct steps when nested calls make an expression difficult to read. Keep straightforward expressions inline.
-- Use an object parameter when a function takes several related or optional arguments.
+- For functions and methods we define, combine multiple parameters into a single object parameter. Functions with zero or one parameter may keep their existing form. Preserve signatures required by third-party APIs and frameworks, including dependency-injection constructors and callbacks.
 - Run independent async work with `Promise.all`, after checking that ordering, rate limits, and transaction semantics allow it.
 - Prefer non-mutating transformations for shared data, and use `Map` or `Set` where lookups matter.
+
+## Expression layout
+
+- For chains of two or more method calls, put the receiver on its own line and each chained call on a separate indented line. Keep property access belonging to the receiver together, such as `this.users`. Keep any leading `return` or `await` on the receiver's line.
+- Write object literals containing two or more properties across multiple lines, with one property per line. Single-property objects may remain inline.
+
+```ts
+return await pipeline
+  .autoOrient()
+  .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover' })
+  .webp({ quality: 80 })
+  .toBuffer();
+
+const replaced = await this.users
+  .replaceAvatarKey({
+    userId,
+    avatarKey: key
+  })
+  .catch(async (error: unknown) => {
+    await this.deleteStoredAvatar(key);
+    throw error;
+  });
+
+await this.storage.putObject({
+  key,
+  body: avatar,
+  contentType: 'image/webp',
+  cacheControl: 'public, max-age=31536000, immutable'
+});
+```
 
 ## Naming
 
