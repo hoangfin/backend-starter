@@ -7,6 +7,7 @@
     "quoteStyle": "preferSingle",
     "semiColons": "always",
     "trailingCommas": "onlyMultiLine",
+    "parameters.trailingCommas": "never",
     "binaryExpression.operatorPosition": "nextLine",
     "arrayExpression.preferSingleLine": false,
     "objectExpression.preferSingleLine": false,
