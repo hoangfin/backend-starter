@@ -1,4 +1,9 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Controller,
+  Get
+} from '@nestjs/common';
+
+import { Public } from '@nestjs/authentication';
 
 import {
   HealthCheck,
@@ -7,6 +12,7 @@ import {
   type HealthCheckResult,
 } from '@nestjs/terminus';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(
