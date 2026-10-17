@@ -57,7 +57,8 @@ type UserRole = (typeof userRoles)[number];
 ## Functions, async, and collections
 
 - Use well-named intermediate variables to separate distinct steps when nested calls make an expression difficult to read. Keep straightforward expressions inline.
-- For functions and methods we define, combine multiple parameters into a single object parameter. Functions with zero or one parameter may keep their existing form. Preserve signatures required by third-party APIs and frameworks, including dependency-injection constructors and callbacks.
+- For functions and methods we define, use positional parameters for one or two distinct inputs; combine three or more distinct inputs into a single object parameter. Count the fields being grouped, not the object parameter itself: `updatePasswordHash(id, passwordHash)` takes two inputs and must not wrap them in an input object. Keep an object that represents one domain value or DTO intact. Preserve signatures required by third-party APIs and frameworks, including dependency-injection constructors and callbacks.
+- For object parameters we define, use a named input type and accept a parameter variable rather than destructuring in the signature, such as `async linkIdentity(input: LinkIdentityInput): Promise<User | null>`. Destructure inside the body when local names are useful: `const { id, provider, subject } = input;`. Avoid inline object type annotations in function signatures. Preserve parameter forms required by third-party APIs and frameworks.
 - Run independent async work with `Promise.all`, after checking that ordering, rate limits, and transaction semantics allow it.
 - Prefer non-mutating transformations for shared data, and use `Map` or `Set` where lookups matter.
 
@@ -66,8 +67,26 @@ type UserRole = (typeof userRoles)[number];
 - Place each parameter decorator on its own line directly above the parameter. Separate decorated constructor parameters with one blank line.
 - For chains of two or more method calls, put the receiver on its own line and each chained call on a separate indented line. Keep property access belonging to the receiver together, such as `this.users`. Keep any leading `return` or `await` on the receiver's line.
 - Write object literals containing two or more properties across multiple lines, with one property per line. Single-property objects may remain inline.
+- For function, method, or constructor calls with two or more object literal arguments, put each argument on its own line, with the closing parenthesis on a separate line. Apply this even when each object has only one property. Keep single-property objects inline on their argument lines.
+- Write named imports containing two or more specifiers across multiple lines, with one specifier per line. Put the opening brace on the `import` line and the closing brace on the `from` line. Single-specifier imports may remain inline.
+- Always write ternary expressions across multiple lines, even when short: keep the condition on the first line, then put `?` and `:` at the start of separate lines, indented one level. Keep any leading `return` or assignment on the condition's line.
 
 ```ts
+import {
+  LockMode,
+  UniqueConstraintViolationException
+} from '@mikro-orm/core';
+
+const user = await em.findOne(
+  UserEntity,
+  { id },
+  { lockMode: LockMode.PESSIMISTIC_WRITE }
+);
+
+return winner?.id === id
+  ? winner
+  : null;
+
 return await pipeline
   .autoOrient()
   .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover' })
@@ -75,10 +94,7 @@ return await pipeline
   .toBuffer();
 
 const replaced = await this.users
-  .replaceAvatarKey({
-    userId,
-    avatarKey: key
-  })
+  .replaceAvatarKey(userId, key)
   .catch(async (error: unknown) => {
     await this.deleteStoredAvatar(key);
     throw error;
@@ -94,6 +110,7 @@ await this.storage.putObject({
 
 ## Naming
 
+- Prefer clarity over brevity: names should communicate a value's meaning and role. Name injected services and repositories after their provider class in camelCase, preserving the `Service` or `Repository` suffix, such as `usersAvatarService: UsersAvatarService` and `usersRepository: UsersRepository`. Avoid shortened names such as `avatars` or `users` for these dependencies. When several dependencies have the same provider type, distinguish them with descriptive role prefixes.
 - Name functions and methods with a clear verb phrase that describes their behavior (`buildPublicUrl`, `parseKey`, `sendInvite`).
 - Prefer a verb that says how the value is obtained over a generic `get`: `build` (assembled locally), `parse`, `find` (may return nothing), `fetch` or `load` (does I/O). A `getX()` method reads too much like a `get x` getter.
 - Name boolean-returning functions and methods as predicates, usually with prefixes such as `is`, `has`, `can`, `should`, or `supports` (`isPublic`, `hasAccess`, `canRetry`, `shouldRetry`). Use established predicate names such as `contains`, `matches`, or `equals` where appropriate.
