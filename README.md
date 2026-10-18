@@ -48,10 +48,39 @@ Initialization scripts live in `scripts/init/`:
 
 - `storage.mjs` waits up to 60 seconds for storage, creates the configured bucket
   if missing, and applies the public-read policy for objects under `public/`.
+- `database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations,
+  and runs `DatabaseSeeder` from compiled JavaScript. The hook builds the project
+  before running it, after storage initialization.
 
 Storage initialization preserves existing objects and uses the S3 settings and AWS
 credentials from `.env`. It runs on the host through Node.js; Compose does not
 provision buckets.
+
+## Database seeding
+
+Seeders live in `src/seeders/` and compile to `dist/seeders/`.
+`DatabaseSeeder` is the default entry point; it starts empty and creates no records.
+Add initial data there or use its `call()` method to invoke additional seeders.
+Seed inserts must be safe to repeat because development startup runs them each time.
+
+```bash
+# generate a new seeder, such as UsersSeeder
+$ npm run seed:create -- Users
+
+# manually run DatabaseSeeder or a specific seeder
+$ npm run seed:run
+$ npm run seed:run -- --class=UsersSeeder
+```
+
+The `mikro-orm` script builds the project, loads `.env`, and runs the MikroORM CLI
+against compiled JavaScript with `preferTs: false`. The seed and migration commands
+delegate to it, so they build automatically and require no TypeScript loader.
+`seed:create` sets `MIKRO_ORM_SEEDER_PATH` to generate TypeScript files in
+`src/seeders/`; `seed:run` executes compiled files from `dist/seeders/`.
+The inline environment assignment in `seed:create` requires a POSIX shell, such as
+Linux, macOS, or WSL. `migration:create` similarly writes new migrations into
+`src/migrations/` using the CLI's `--path` option.
+See the [MikroORM seeding documentation](https://mikro-orm.io/docs/seeding).
 
 ## Compile and run the project
 

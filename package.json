@@ -12,7 +12,7 @@
     "format": "oxfmt --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "oxfmt --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
-    "prestart:dev": "node --env-file-if-exists=.env ./scripts/init/storage.mjs",
+    "prestart:dev": "node --env-file-if-exists=.env ./scripts/init/storage.mjs && npm run build && node --env-file-if-exists=.env ./scripts/init/database.mjs",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
@@ -22,10 +22,12 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "mikro-orm": "node --env-file-if-exists=.env ./node_modules/@mikro-orm/cli/cli.js",
-    "migration:create": "mikro-orm migration:create",
-    "migration:up": "mikro-orm migration:up",
-    "migration:down": "mikro-orm migration:down"
+    "mikro-orm": "npm run build && node --env-file-if-exists=.env ./node_modules/@mikro-orm/cli/cli.js",
+    "migration:create": "npm run mikro-orm -- migration:create --path ./src/migrations",
+    "migration:up": "npm run mikro-orm -- migration:up",
+    "migration:down": "npm run mikro-orm -- migration:down",
+    "seed:create": "MIKRO_ORM_SEEDER_PATH=./src/seeders npm run mikro-orm -- seeder:create",
+    "seed:run": "npm run mikro-orm -- seeder:run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1146.0",
@@ -34,6 +36,7 @@
     "@mikro-orm/migrations": "^7.2.1",
     "@mikro-orm/nestjs": "^7.1.0",
     "@mikro-orm/postgresql": "^7.2.1",
+    "@mikro-orm/seeder": "^7.2.3",
     "@nestjs/authentication": "0.1.1",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.1",
@@ -68,5 +71,8 @@
     "typescript": "^6.0.2",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^4.1.2"
+  },
+  "mikro-orm": {
+    "preferTs": false
   }
 }
