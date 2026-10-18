@@ -84,19 +84,6 @@ services:
       retries: 10
       start_period: 10s
 
-  seaweedfs-init:
-    image: chrislusf/seaweedfs:4.46
-    restart: 'no'
-    depends_on:
-      seaweedfs:
-        condition: service_healthy
-    env_file: .env
-    environment:
-      S3_ENDPOINT: 'http://seaweedfs:8333'
-    volumes:
-      - ./scripts/storage-init.sh:/storage-init.sh:ro
-    entrypoint: ['/bin/sh', '/storage-init.sh']
-
 volumes:
   postgres-data:
   redis-data:
