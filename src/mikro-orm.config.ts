@@ -16,7 +16,7 @@ export default defineConfig({
     path: './dist/migrations',
     pathTs: './src/migrations',
     snapshot: process.env.NODE_ENV !== 'production',
-    snapshotName: '.snapshot-dev-only-postgres-db',
+    snapshotName: '.snapshot-postgres',
   },
   seeder: {
     path: './dist/seeders',
