@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 
 import { Test } from '@nestjs/testing';
+import { Can } from '@nestjs/authorization';
 import request from 'supertest';
 import { type App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -14,6 +15,7 @@ import { configureApp } from '../src/configure-app.js';
 
 @Controller('authentication-probe')
 class AuthenticationProbeController {
+  @Can.Anyone()
   @Get()
   read(): string {
     return 'Authenticated';

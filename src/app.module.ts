@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 
 import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller.js';
 
@@ -22,6 +23,7 @@ import mikroOrmConfig from './mikro-orm.config.js';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthenticationModule.forRoot(),
+    AuthorizationModule.forRoot(),
     MikroOrmModule.forRootAsync({
       driver: PostgreSqlDriver,
       inject: [ConfigService],
