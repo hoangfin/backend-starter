@@ -34,13 +34,6 @@ return await pipeline
   .webp({ quality: 80 })
   .toBuffer();
 
-const replaced = await this.users
-  .replaceAvatarKey(userId, key)
-  .catch(async (error: unknown) => {
-    await this.deleteStoredAvatar(key);
-    throw error;
-  });
-
 await this.storage.putObject({
   key,
   body: avatar,

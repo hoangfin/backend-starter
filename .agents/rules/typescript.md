@@ -59,7 +59,7 @@ type UserRole = (typeof userRoles)[number];
 ## Functions, async, and collections
 
 - Use well-named intermediate variables to separate distinct steps when nested calls make an expression difficult to read. Keep straightforward expressions inline.
-- For functions and methods we define, use positional parameters for one or two distinct inputs; combine three or more distinct inputs into a single object parameter. Count the fields being grouped, not the object parameter itself: `updatePasswordHash(id, passwordHash)` takes two inputs and must not wrap them in an input object. Keep an object that represents one domain value or DTO intact. Preserve signatures required by third-party APIs and frameworks, including dependency-injection constructors and callbacks.
+- For functions and methods we define, keep simple scalar parameters for straightforward operations, such as `findById(id)`. Functions with fewer than three parameters may retain their existing parameter form. Use a single named input object for three or more distinct inputs, or when the inputs naturally form a cohesive request. Keep an existing object that represents one domain value or DTO intact. Do not introduce an input interface solely to wrap a single scalar. Preserve signatures required by third-party APIs and frameworks, including dependency-injection constructors and callbacks.
 - For object parameters we define, use a named input type and accept a parameter variable rather than destructuring in the signature, such as `async linkIdentity(input: LinkIdentityInput): Promise<User | null>`. Destructure inside the body when local names are useful: `const { id, provider, subject } = input;`. Avoid inline object type annotations in function signatures. Preserve parameter forms required by third-party APIs and frameworks.
 - Run independent async work with `Promise.all`, after checking that ordering, rate limits, and transaction semantics allow it.
 - Prefer non-mutating transformations for shared data, and use `Map` or `Set` where lookups matter.
@@ -76,6 +76,7 @@ type UserRole = (typeof userRoles)[number];
 
 ## Errors
 
+- Use explicit `try`/`catch` blocks to handle failures from awaited operations instead of chaining `.catch()` onto the promise. Keep the `try` block scoped to the operations whose failures should be handled. In tests, prefer `.rejects` assertions for expected promise rejections.
 - Don't swallow errors (`catch { return null; }`) unless failure genuinely means absence, and don't catch just to rethrow unchanged.
 - When translating an error, keep the original: `new DomainError('Failed to create user', { cause: error })`.
 - When logging an error, pass the error object itself to the logger, not only its `message` or `stack`, so its own fields (such as `code`) and its `cause` chain are kept. Check that the logger prints them: `error.stack` and `JSON.stringify(error)` drop both.
