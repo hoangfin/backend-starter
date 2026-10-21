@@ -1,0 +1,118 @@
+---
+paths:
+  - 'src/modules/**'
+---
+
+# Module Rules
+
+## 1. What a module is
+
+A module is a capability the app offers, business (users, billing, orders) or operational (health, metrics), not a technical layer.
+It lives in `src/modules/<name>/` and owns its code and any data and events it has.
+Code that decides what the app does with a request, message or event lives in a module: every controller and every handler.
+Code that connects the app to an external service or library, without deciding anything itself (storage, database, broker connections, outbox relays), is infrastructure (`infrastructure.md`).
+
+## 2. Module layout
+
+```text
+src/modules/<name>/
+  <name>.module.ts
+  <name>.config.ts      # registerAs('<name>', …) for this module
+  <name>.events.ts      # events module <name> owns and publishes
+  <name>.controller.ts
+  <name>.service.ts
+  <name>.repository.ts
+  *.spec.ts
+  mappers/
+    <name>.mapper.ts
+    <name>.mapper.spec.ts
+  dto/
+    *.dto.ts
+  entities/
+    *.entity.ts
+  interfaces/
+    *.interface.ts
+  exceptions/
+    *.exception.ts      # public (project-structure.md section 2)
+  handlers/             # event handlers (in-process and Kafka consumers)
+```
+
+## 3. Public surface
+
+Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Repository (Persistence Input)`. Each layer owns its contract; structurally compatible values may pass without unnecessary mapping. These are project conventions. See [dto.md](dto.md), [services.md](services.md), [repositories.md](repositories.md) and the parameter rules in [typescript.md](typescript.md).
+
+- Other modules may import only `<name>.service.ts`, `<name>.events.ts` and `exceptions/`.
+- `<name>.module.ts` may be imported only by `app.module.ts` or by another module's `imports` array for Nest wiring.
+- File-import permissions do not make a provider injectable. The owning module registers a shared service in `providers` and exposes it through `exports`; the consuming module imports that owning module, directly or through a module that re-exports it. Importing both modules into `AppModule` alone does not share their providers. Do not register the service again in the consumer's `providers` ([Shared modules](https://docs.nestjs.com/modules#shared-modules)).
+- From an infrastructure area, import only `<area>.module.ts` (in the `imports` array), `<area>.service.ts`, `<area>.interface.ts` and `exceptions/`. Never its provider subfolders (`<provider>/`) or its `<area>.config.ts`.
+
+## 4. Data ownership
+
+- A module owns its entities and tables. No other module reads or writes them.
+- Do not import another module's entities, repositories or ORM types.
+- Do not use cross-module relations or joins. Reference other modules' data by ID only.
+- If you need another module's data, call its service or react to its events.
+
+## 5. Choosing how modules communicate
+
+| Need                                                        | Use                                     |
+|-------------------------------------------------------------|-----------------------------------------|
+| Need an answer, or want the other module to act now         | Call the other module's `*.service.ts`  |
+| Something happened; must stay consistent in this request    | Event, in-process via awaited `EventPublisher` |
+| Something happened; must be durable or leave the monolith   | Event, via outbox then Kafka            |
+
+Borderline cases default to the durable path (outbox/Kafka).
+
+The event contracts and delivery paths below describe target architecture, not infrastructure a feature may assume already exists. Before implementing a feature that publishes or consumes events, verify that the contracts and implementations it uses exist and are wired. Publication uses `DomainEvent` and `EventPublisher`; internal delivery needs an awaited dispatcher, durable publication needs the transactional outbox, relay and Kafka integration, and durable consumption needs broker consumer wiring. Establish missing infrastructure as separate work. Features that do not use events need none of these prerequisites, and internal-only delivery does not require outbox/Kafka infrastructure.
+
+## 6. `<name>.events.ts` rules
+
+- Declares the events this module owns (`UserCreated`), each extending `DomainEvent`
+  from `common/events/`.
+- Only the owning module publishes its events. Others may only consume them.
+- Name events in the past tense, for facts: `OrderPlaced`, not `PlaceOrder`.
+- Payloads carry IDs and the minimal business data needed, never entities, EntityManagers or other modules' types.
+- Within an existing event version, additions must be compatible with both stored payloads and existing consumers. New fields must be optional or have compatible defaults applied at runtime when older payloads are read; a TypeScript declaration alone supplies no default. Confirm existing consumers accept the additions.
+- Incompatible changes, including new required fields without compatible runtime defaults, renames, removals or changed field meanings, require a new event version and explicit handling for older payloads.
+- Publish only through the `EventPublisher` port, never via the emitter, outbox
+  or Kafka client directly.
+- Declare per event whether it is `internal`, `durable`, or both, in one place
+  (event metadata), not at call sites.
+
+## 7. Handlers
+
+- For consistency-critical in-process events, the caller establishes the transaction and awaits the publisher inside it. Handlers use that transaction's EntityManager through injected, context-aware managers or repositories; they must not open an independent fork or transaction. Event payloads remain business data. Do only DB-local work ([MikroORM context propagation](https://mikro-orm.io/docs/transactions#context-propagation)).
+- Handlers await or return all asynchronous work so the publisher can track completion, and consistency-critical listener failures propagate to the caller. When using Nest's `@OnEvent()`, set `suppressErrors: false` for consistency-critical listeners; its default logs and suppresses failures ([NestJS events](https://docs.nestjs.com/application/events)).
+- The publisher dispatches transaction-critical listeners sequentially, or collects each listener's completion promise and waits for every started listener to settle before propagating any failure and allowing the caller to roll back. Bare `emitAsync()` is insufficient: it aggregates through `Promise.all()`, which can reject while other listeners are still running. Awaiting that aggregate alone does not wait for all started listeners on failure ([EventEmitter2](https://github.com/EventEmitter2/EventEmitter2#emitteremitasyncevent--eventns-arg1-arg2-)).
+- Slow or external work (email, HTTP, indexing) must go through the durable path.
+- Kafka consumers must be idempotent, because delivery is at-least-once.
+- Handlers live in the consuming module's `handlers/`.
+
+## 8. Transactions
+
+- A module's use case owns its transaction boundary.
+- Outbox rows must be written in the same transaction as the state change
+  (same MikroORM `EntityManager`/request context). Never publish to Kafka directly
+  after commit.
+- Never open a second fork/transaction to publish an event.
+
+## 9. Dependencies between modules
+
+- Dependencies point toward public surfaces only.
+- If A needs B and B needs A, merge them or turn one direction into an event.
+- Modules may depend on `common/` contracts and on infrastructure areas' public surface.
+
+## 10. Testing
+
+- Unit-test a module with fakes of the other modules' services and, when it publishes events, a fake `EventPublisher`.
+- Test event handlers for idempotency.
+- For transaction-critical delivery, test that listener failures reach the caller, all started listeners settle before rollback, and publisher and handler writes roll back together.
+- When changing an event contract, test older stored payloads and compatibility with existing consumers.
+- Cross-module behavior is covered by e2e tests in `test/`.
+
+## 11. Adding a new module (checklist)
+
+1. Create `src/modules/<name>/` with the layout above.
+2. Put entities in `entities/` as `*.entity.ts` (check the MikroORM discovery glob).
+3. Add the module to `app.module.ts`.
+4. Run `npm run lint`, which must pass with no new exceptions. It doesn't catch imports of another module's private files (`project-structure.md` section 3), so check those yourself.
