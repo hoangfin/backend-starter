@@ -14,6 +14,9 @@ Code that connects the app to an external service or library, without deciding a
 
 ## 2. Module layout
 
+`<name>` is the module folder name and the prefix for its root files, such as
+`users` in the `users` module.
+
 ```text
 src/modules/<name>/
   <name>.module.ts
@@ -22,26 +25,30 @@ src/modules/<name>/
   <name>.controller.ts
   <name>.service.ts
   <name>.repository.ts
+  <name>.mapper.ts      # pure conversion functions (mappers.md)
+  <name>.interface.ts   # application contracts and explicitly marked internal types
   *.spec.ts
-  mappers/
-    <name>.mapper.ts
-    <name>.mapper.spec.ts
   dto/
     *.dto.ts
   entities/
     *.entity.ts
-  interfaces/
-    *.interface.ts
   exceptions/
     *.exception.ts      # public (project-structure.md section 2)
   handlers/             # event handlers (in-process and Kafka consumers)
 ```
 
+Prefer one root mapper and one root interface file, such as `users/users.mapper.ts`
+and `users/users.interface.ts`, with mapper tests beside the mapper. When a large
+root file contains multiple cohesive concerns, split those concerns into
+`mappers/` or `interfaces/` respectively, with tests beside each mapper. Keep
+module-internal types explicitly marked when they share a file with public
+application contracts.
+
 ## 3. Public surface
 
 Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Repository (Persistence Input)`. Each layer owns its contract; structurally compatible values may pass without unnecessary mapping. These are project conventions. See [dto.md](dto.md), [services.md](services.md), [repositories.md](repositories.md) and the parameter rules in [typescript.md](typescript.md).
 
-- Other modules may import only `<name>.service.ts`, `<name>.events.ts` and `exceptions/`.
+- Other modules may import only `<name>.service.ts`, `<name>.events.ts`, `exceptions/`, and public application inputs, results and supporting contract types. Import those contract types through type-only imports from `<name>.interface.ts` or its split equivalents in `interfaces/`. This permission excludes persistence contracts, ORM-derived types and entity-accepting mapper inputs, even when they share a file with public types.
 - `<name>.module.ts` may be imported only by `app.module.ts` or by another module's `imports` array for Nest wiring.
 - File-import permissions do not make a provider injectable. The owning module registers a shared service in `providers` and exposes it through `exports`; the consuming module imports that owning module, directly or through a module that re-exports it. Importing both modules into `AppModule` alone does not share their providers. Do not register the service again in the consumer's `providers` ([Shared modules](https://docs.nestjs.com/modules#shared-modules)).
 - From an infrastructure area, import only `<area>.module.ts` (in the `imports` array), `<area>.service.ts`, `<area>.interface.ts` and `exceptions/`. Never its provider subfolders (`<provider>/`) or its `<area>.config.ts`.
