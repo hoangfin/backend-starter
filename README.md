@@ -41,16 +41,16 @@ $ npm run start:dev
 ```
 
 Compose starts the infrastructure services. `npm run start:dev` automatically runs
-the `prestart:dev` hook to initialize application resources before starting the API
-watcher. It stops if any preparation step fails.
+`scripts/bootstrap.mjs` through the `prestart:dev` hook to build the project and
+initialize application resources before starting the API watcher. It stops if any
+preparation step fails.
 
 Initialization scripts live in `scripts/init/`:
 
 - `storage.mjs` waits up to 60 seconds for storage, creates the configured bucket
   if missing, and applies the public-read policy for objects under `public/`.
 - `database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations,
-  and runs `DatabaseSeeder` from compiled JavaScript. The hook builds the project
-  before running it, after storage initialization.
+  and runs `DatabaseSeeder` from compiled JavaScript.
 
 Storage initialization preserves existing objects and uses the S3 settings and AWS
 credentials from `.env`. It runs on the host through Node.js; Compose does not

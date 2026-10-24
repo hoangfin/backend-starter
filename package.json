@@ -12,7 +12,7 @@
     "format": "oxfmt --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "oxfmt --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
-    "prestart:dev": "node --env-file-if-exists=.env ./scripts/init/storage.mjs && npm run build && node --env-file-if-exists=.env ./scripts/init/database.mjs",
+    "prestart:dev": "node --env-file-if-exists=.env ./scripts/bootstrap.mjs",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
