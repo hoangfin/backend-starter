@@ -41,7 +41,8 @@ const handlers = {
 ## Null and undefined
 
 - Model absence explicitly and follow the project's convention, such as `Promise<User | null>` for lookups. Don't mix `null` and `undefined` for the same meaning.
-- Never write `undefined` as a value; the linter rejects it. Use `null` for absence in our own code. Check values that may be `undefined` (env vars, optional parameters, `Map.get`) with `x == null`, `??` or `?.`. To leave out an optional field of a third-party API, omit the property instead of passing `undefined`: `...(endpoint && { endpoint })`.
+- Never write `undefined` as a value; the linter rejects it. Use `null` for absence in our own code. Use `??` or `?.` for optional values when they express the intended behavior. To leave out an optional field of a third-party API, omit the property instead of passing `undefined`: `...(endpoint && { endpoint })`.
+- Use strict equality checks (`===`, `!==`), never `==` or `!=`. When a guard must exclude both `null` and omitted values, check both explicitly: `value !== null && typeof value !== 'undefined'`. A check against `null` alone does not exclude an omitted optional value. Avoid truthiness checks when `false`, `0` or an empty string is a valid value.
 - Don't collapse distinct domain states (missing, empty, unknown, invalid) into `null` or `undefined` when they mean different things.
 
 ## Unions and enums
@@ -60,7 +61,7 @@ type UserRole = (typeof userRoles)[number];
 
 - Use well-named intermediate variables to separate distinct steps when nested calls make an expression difficult to read. Keep straightforward expressions inline.
 - For functions and methods we define, keep simple scalar parameters for straightforward operations, such as `findById(id)`. Functions with fewer than three parameters may retain their existing parameter form. Use a single named input object for three or more distinct inputs, or when the inputs naturally form a cohesive request. Keep an existing object that represents one domain value or DTO intact. Do not introduce an input interface solely to wrap a single scalar. Preserve signatures required by third-party APIs and frameworks, including dependency-injection constructors and callbacks.
-- For object parameters we define, use a named input type and accept a parameter variable rather than destructuring in the signature, such as `async linkIdentity(input: LinkIdentityInput): Promise<User | null>`. Destructure inside the body when local names are useful: `const { id, provider, subject } = input;`. Avoid inline object type annotations in function signatures. Preserve parameter forms required by third-party APIs and frameworks.
+- For object parameters we define, use a named parameter type and accept a parameter variable rather than destructuring in the signature, such as `async linkIdentity(data: LinkIdentityData): Promise<User | null>`. Destructure inside the body when local names are useful: `const { id, provider, subject } = data;`. Follow layer-specific naming rules (`services.md`, `repositories.md`). Avoid inline object type annotations in function signatures. Preserve parameter forms required by third-party APIs and frameworks.
 - Run independent async work with `Promise.all`, after checking that ordering, rate limits, and transaction semantics allow it.
 - Prefer non-mutating transformations for shared data, and use `Map` or `Set` where lookups matter.
 
