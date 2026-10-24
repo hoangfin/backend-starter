@@ -51,7 +51,7 @@ export async function setup() {
 
     const s3Endpoint = `http://${seaweedfs.getHost()}:${seaweedfs.getMappedPort(8333)}`;
 
-    await execFileAsync(process.execPath, ['./scripts/init/storage.mjs'], {
+    await execFileAsync(process.execPath, ['./scripts/init/020.storage.mjs'], {
       env: {
         ...process.env,
         ...s3,

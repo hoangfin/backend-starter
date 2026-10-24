@@ -47,10 +47,10 @@ preparation step fails.
 
 Initialization scripts live in `scripts/init/`:
 
-- `storage.mjs` waits up to 60 seconds for storage, creates the configured bucket
-  if missing, and applies the public-read policy for objects under `public/`.
-- `database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations,
+- `001.database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations,
   and runs `DatabaseSeeder` from compiled JavaScript.
+- `020.storage.mjs` waits up to 60 seconds for storage, creates the configured bucket
+  if missing, and applies the public-read policy for objects under `public/`.
 
 Storage initialization preserves existing objects and uses the S3 settings and AWS
 credentials from `.env`. It runs on the host through Node.js; Compose does not
