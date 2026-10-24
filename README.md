@@ -40,23 +40,25 @@ $ docker compose up -d
 $ npm run start:dev
 ```
 
-Compose starts the infrastructure services. `npm run start:dev` automatically runs
-`scripts/bootstrap.mjs` through the `prestart:dev` hook to build the project and
-initialize application resources before starting the API watcher. It stops if any
-preparation step fails.
+Compose starts the infrastructure services. `npm run start:dev` automatically runs `scripts/bootstrap.mjs` through
+the `prestart:dev` hook to build the project and initialize application resources before starting the API watcher.
+It stops if any preparation step fails.
 
 Initialization scripts live in `scripts/init/`:
 
-- `001.database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations,
-  and runs `DatabaseSeeder` from compiled JavaScript.
-- `020.storage.mjs` waits up to 60 seconds for storage, creates the configured bucket
-  if missing, and applies the public-read policy for objects under `public/`.
+- `001.database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations, and runs `DatabaseSeeder` from
+  compiled JavaScript.
+- `010.debezium.mjs` prepares PostgreSQL replication for Debezium after database initialization.
+- `020.storage.mjs` waits up to 60 seconds for storage, creates the configured bucket if missing, and applies the
+  public-read policy for objects under `public/`.
 
 Storage initialization preserves existing objects and uses the S3 settings and AWS
 credentials from `.env`. It runs on the host through Node.js; Compose does not
 provision buckets.
 
+## Kafka and Debezium
 
+The development stack includes Kafka and Debezium as a foundation for database change capture, event publishing, and downstream data synchronization. See the [Kafka and Debezium guide](docs/kafka-and-debezium.md) for configuration and operation.
 
 ## Database seeding
 
@@ -76,9 +78,8 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
-Swagger UI is available at `/api/docs`, and the OpenAPI JSON document at
-`/api/docs-json`. Both use the same host and port as the app. The documented API
-routes include the `/api/v1` prefix.
+Swagger UI is available at `/api/docs`, and the OpenAPI JSON document at `/api/docs-json`. Both use the same host and
+port as the app. The documented API routes include the `/api/v1` prefix.
 
 ## Formatting
 
@@ -105,7 +106,8 @@ $ npm run test:cov
 
 ## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it
+runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 
 If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
 
