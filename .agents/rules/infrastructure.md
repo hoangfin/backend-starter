@@ -17,19 +17,22 @@ src/infrastructure/
     exceptions/                       # the area's exceptions
       *.exception.ts
     <area>.module.ts
-    <area>.config.ts                  # registerAs('<area>', …) for this area
+    <area>.config.ts                  # shared settings, provider selection and registration
     <area>.service.ts                 # provider-neutral API that modules inject
     <area>.adapter.ts                 # abstract class every provider adapter implements
     <area>.interface.ts               # types the service takes and returns
     <area>-<concept>.ts               # value object for one of the area's concepts, private
     *.spec.ts                         # unit tests for area-level source files
     <provider>/                       # one folder per provider (section 4)
+      <provider>-<area>.config.ts     # provider settings and validation, when needed
       <provider>-<area>.adapter.ts    # provider-specific implementation
       <provider>-<area>.client.ts     # creates the SDK client and provides it under its own token
       *.spec.ts                       # unit tests for provider source files
 ```
 
-Which files an area has depends on its kind (section 3). A service area has all of them, except `<provider>-<area>.client.ts` when the provider's SDK has no client object to create, and `<area>-<concept>.ts` unless a concept has rules of its own (validation, normalization): such a value object has a private constructor and a static `parse()`, so an invalid value can't exist. A shared-contract implementation area has no `<area>.service.ts`, `<area>.adapter.ts` or `<area>.interface.ts`: its adapters implement the `common/` contract instead. A configured third-party module has only `<area>.module.ts` and `<area>.config.ts`.
+Which files an area has depends on its kind (section 3). A service area has the root service, adapter and interface files. A provider client file is needed when the SDK exposes a client object; provider config files are needed when the provider has settings. Add `<area>-<concept>.ts` only when a concept has rules of its own (validation, normalization): such a value object has a private constructor and a static `parse()`, so an invalid value can't exist. A shared-contract implementation area has no `<area>.service.ts`, `<area>.adapter.ts` or `<area>.interface.ts`: its adapters implement the `common/` contract instead. A configured third-party module has `<area>.module.ts`, `<area>.config.ts` and provider-specific config factories as needed; it does not need a custom service or adapter hierarchy.
+
+The area config owns shared settings and provider selection. Each provider owns its environment settings, defaults and validation in `<provider>/<provider>-<area>.config.ts`, with tests beside it. Provider config factories return typed settings or native framework transport options; the area's `registerAs('<area>', …)` factory invokes only the selected provider's factory and composes the registered configuration. Keep a simple mapping from validated settings to transport options in the provider config factory rather than creating a separate options file. Provider helpers need no separate Nest namespace. Loading an area must not validate or require settings for an inactive provider. All config files remain private to the area.
 
 ## 3. Public surface
 
@@ -37,7 +40,7 @@ Each area is one of three kinds:
 
 - Service area: wraps an external service or library behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
 - Shared-contract implementation area: implements a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts` and `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
-- Configured third-party module: configures a third-party Nest module through its `forRootAsync()` and adds no API of its own. If that module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. Otherwise the area's module re-exports the configured module, and the modules that use it import the area's module.
+- Configured third-party module: configures a third-party Nest module through its `forRootAsync()` or supplies the framework's native transport options, and adds no API of its own. If the configured module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. If the configured module is not global, the area's module re-exports it, and the modules that use it import the area's module. For native transports, provider config factories return the transport options, bootstrap reads the area's registered options through the framework's configuration API, and Nest retains ownership of the transport lifecycle.
 
 ## 4. Provider adapters
 
@@ -60,4 +63,4 @@ Each area is one of three kinds:
 - Test the area against a local emulator or container of the provider when one exists, otherwise against a local server that speaks the provider's protocol (`adapters.md`), never the provider's hosted sandbox or the real provider without asking, in `test/<area>.e2e-spec.ts`. The test builds a testing module from `<area>.module.ts` and calls the service, or for a shared-contract implementation area the bound token, so it stays on the public surface (`project-structure.md` section 9) while still exercising the adapter.
 - Start emulators and local servers used by area e2e tests in `test/global-setup.ts`, and stop them in its teardown. These tests run only through the e2e configuration. Adapter failure tests may start and stop their own local protocol server in a co-located `*.spec.ts`, with cleanup in test hooks.
 - Failures the emulator can't produce are tested at the adapter (`adapters.md`).
-- Test the config factory in `<area>.config.spec.ts`: valid values parse, and each invalid value throws.
+- Test shared settings and provider selection in `<area>.config.spec.ts`. Test each provider's settings and validation in `<provider>/<provider>-<area>.config.spec.ts`: valid values parse, and each invalid value throws. Verify that rejecting an unsupported provider does not load another provider's settings.
