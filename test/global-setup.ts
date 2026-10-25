@@ -9,6 +9,7 @@ import {
 } from './resources/storage.js';
 
 import { startPostgres } from './resources/postgres.js';
+import { startKafka } from './resources/kafka.js';
 import { type TestResources } from './resources/types.js';
 
 export async function setup() {
@@ -24,11 +25,14 @@ export async function setup() {
     const postgres = await startPostgres(resources);
     const clientUrl = postgres.getConnectionUri();
     const seaweedfs = await startStorage(resources);
+    const { kafka, kafkaBrokers } = await startKafka(resources);
 
     const s3Endpoint = `http://${seaweedfs.getHost()}:${seaweedfs.getMappedPort(8333)}`;
 
     Object.assign(process.env, s3, {
       DATABASE_URL: clientUrl,
+      TEST_KAFKA_CONTAINER_ID: kafka.getId(),
+      TEST_KAFKA_BROKERS: kafkaBrokers,
       S3_ENDPOINT: s3Endpoint,
       S3_FORCE_PATH_STYLE: 'true',
       STORAGE_PUBLIC_BASE_URL: `${s3Endpoint}/${s3.S3_BUCKET}`,
