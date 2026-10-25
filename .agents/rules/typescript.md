@@ -33,6 +33,7 @@ const handlers = {
 
 ## Type design
 
+- Use `Array<T>` instead of `T[]` for array types, and `ReadonlyArray<T>` instead of `readonly T[]` for readonly arrays. Keep tuple syntax unchanged.
 - Use `interface` for extensible object contracts and class-facing APIs. Use `type` for unions, intersections, mapped, conditional, tuple, function, and derived types. Don't convert existing declarations without a concrete reason.
 - Model the domain, not the storage or wire format. Don't make fields optional for convenience; use separate types for lifecycle states, such as `CreateUserInput` and `User`.
 - Prefer the simplest type that models the problem. Avoid deeply nested conditional, recursive, or clever type-level code.
