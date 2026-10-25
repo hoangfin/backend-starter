@@ -1,64 +1,31 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { MikroORM } from '@mikro-orm/postgresql';
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
-
 import {
-  GenericContainer,
-  Wait
+  Network,
+  type StartedTestContainer
 } from 'testcontainers';
 
-import config from '../src/mikro-orm.config.js';
+import {
+  s3,
+  startStorage
+} from './resources/storage.js';
 
-const execFileAsync = promisify(execFile);
-
-const s3 = {
-  AWS_ACCESS_KEY_ID: 'test-s3-access-key',
-  AWS_SECRET_ACCESS_KEY: 'test-s3-secret-key',
-  S3_REGION: 'us-east-1',
-  S3_BUCKET: 'uploads',
-};
+import { startPostgres } from './resources/postgres.js';
+import { type TestResources } from './resources/types.js';
 
 export async function setup() {
-  const [postgres, seaweedfs] = await Promise.all([
-    new PostgreSqlContainer('postgres:18-alpine').start(),
+  const network = await new Network().start();
+  const containers: Array<StartedTestContainer> = [];
 
-    new GenericContainer('chrislusf/seaweedfs:4.46')
-      .withEnvironment(s3)
-      .withCommand(['server', '-s3', '-s3.autoCreateBucket=false'])
-      .withExposedPorts(8333)
-      .withWaitStrategy(Wait.forHttp('/', 8333).forStatusCode(403))
-      .start(),
-  ]);
-
-  const teardown = async () => {
-    await Promise.all([postgres.stop(), seaweedfs.stop()]);
+  const resources: TestResources = {
+    network,
+    containers
   };
 
   try {
+    const postgres = await startPostgres(resources);
     const clientUrl = postgres.getConnectionUri();
-
-    const orm = await MikroORM.init({
-      ...config,
-      clientUrl
-    });
-
-    try {
-      await orm.migrator.up();
-    } finally {
-      await orm.close();
-    }
+    const seaweedfs = await startStorage(resources);
 
     const s3Endpoint = `http://${seaweedfs.getHost()}:${seaweedfs.getMappedPort(8333)}`;
-
-    await execFileAsync(process.execPath, ['./scripts/init/020.storage.mjs'], {
-      env: {
-        ...process.env,
-        ...s3,
-        S3_ENDPOINT: s3Endpoint,
-        S3_FORCE_PATH_STYLE: 'true'
-      }
-    });
 
     Object.assign(process.env, s3, {
       DATABASE_URL: clientUrl,
@@ -67,9 +34,46 @@ export async function setup() {
       STORAGE_PUBLIC_BASE_URL: `${s3Endpoint}/${s3.S3_BUCKET}`,
     });
   } catch (error) {
-    await teardown();
-    throw error;
+    await teardownWithFailure(resources, error);
   }
 
-  return teardown;
+  return () => teardown(resources);
+}
+
+async function teardown(resources: TestResources): Promise<void> {
+  const results = await Promise.allSettled(
+    resources.containers.map(async (container) => container.stop())
+  );
+
+  const errors: Array<unknown> = [];
+
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      errors.push(result.reason);
+    }
+  }
+
+  try {
+    await resources.network.stop();
+  } catch (error) {
+    errors.push(error);
+  }
+
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'Failed to clean up e2e resources.', { cause: errors[0] });
+  }
+}
+
+async function teardownWithFailure(resources: TestResources, error: unknown): Promise<never> {
+  try {
+    await teardown(resources);
+  } catch (cleanupError) {
+    throw new AggregateError(
+      [error, cleanupError],
+      'E2e setup failed and resource cleanup also failed.',
+      { cause: error }
+    );
+  }
+
+  throw error;
 }
