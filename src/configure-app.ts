@@ -9,8 +9,9 @@ import {
 } from '@nestjs/swagger';
 
 import { MikroORM } from '@mikro-orm/postgresql';
-import { ConfigService } from '@nestjs/config';
+import { type ConfigType } from '@nestjs/config';
 import { type MicroserviceOptions } from '@nestjs/microservices';
+import messageBrokerConfig from './infrastructure/message-broker/message-broker.config.js';
 
 export async function configureApp(app: INestApplication): Promise<void> {
   app.setGlobalPrefix('api');
@@ -39,11 +40,18 @@ export async function configureApp(app: INestApplication): Promise<void> {
 
   const documentFactory = () => SwaggerModule.createDocument(app, swaggerConfig);
 
-  SwaggerModule.setup('docs', app, documentFactory, { useGlobalPrefix: true });
+  SwaggerModule.setup(
+    'docs',
+    app,
+    documentFactory,
+    { useGlobalPrefix: true }
+  );
 
   await app.get(MikroORM).connect();
 
-  const configService = app.get(ConfigService);
+  const messageBrokerOptions = app.get<ConfigType<typeof messageBrokerConfig>>(
+    messageBrokerConfig.KEY
+  );
 
-  app.connectMicroservice<MicroserviceOptions>(configService.getOrThrow<MicroserviceOptions>('message-broker'));
+  app.connectMicroservice<MicroserviceOptions>(messageBrokerOptions);
 }
