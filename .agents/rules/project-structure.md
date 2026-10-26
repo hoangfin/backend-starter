@@ -24,6 +24,9 @@ src/
       *.util.ts
     events/
       domain-event.ts     # base class for domain events
+      domain-event-dispatcher.ts # port for local dispatch
+      integration-event.ts # base class for integration messages
+      integration-event-publisher.ts # port for durable publication
     http/
       decorators/ filters/ guards/ interceptors/ middleware/ pipes/
   infrastructure/         # technical integration areas (see infrastructure.md)
@@ -82,7 +85,7 @@ Forbidden:
 ## 6. common/
 
 ### common/events/
-- The domain event contracts: the `DomainEvent` base class in `domain-event.ts` and the `EventPublisher` contract that modules publish through (`modules.md`).
+- The event contracts: `DomainEvent` and `DomainEventDispatcher` for local dispatch, and the independent `IntegrationEvent` and `IntegrationEventPublisher` for durable publication. See [Event contracts](../../docs/events.md) for their guarantees and `modules.md` for module usage.
 - Types and abstractions only. No business logic, no database, no Kafka, no Nest providers with real behavior.
 - Implementations live in an infrastructure area.
 
@@ -103,7 +106,7 @@ Forbidden:
 
 ### What must not go in common/
 - Business logic, entities, repositories, or anything that knows about one module.
-- External integration implementations and implementations of designated infrastructure ports, such as `EventPublisher` (those go in `infrastructure/`).
+- External integration implementations and implementations of designated infrastructure ports, such as `DomainEventDispatcher` and `IntegrationEventPublisher` (those go in `infrastructure/`).
 - Code added only because "several modules use it". Shared use alone is not a reason.
 
 ## 7. config/
@@ -137,7 +140,7 @@ Forbidden:
 | App-wide settings                                                     | `config/`                         |
 | A custom, transport-neutral exception owned by a module or area       | `<its folder>/exceptions/`        |
 | The base class for custom, transport-neutral exceptions               | `common/exceptions/`              |
-| The domain event base or the `EventPublisher` contract                | `common/events/`                  |
+| Event base classes and dispatch/publication contracts                 | `common/events/`                  |
 | A filter, guard, pipe, interceptor or decorator used by several modules | `common/http/<kind>/`           |
 | A stateless helper that knows nothing about any module or area        | `common/utils/`                   |
 | A schema change                                                       | `migrations/`                     |

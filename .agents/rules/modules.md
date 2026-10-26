@@ -65,32 +65,30 @@ Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Reposi
 | Need                                                        | Use                                     |
 |-------------------------------------------------------------|-----------------------------------------|
 | Need an answer, or want the other module to act now         | Call the other module's `*.service.ts`  |
-| Something happened; must stay consistent in this request    | Event, in-process via awaited `EventPublisher` |
-| Something happened; must be durable or leave the monolith   | Event, via outbox then Kafka            |
+| Something happened; must stay consistent in this request    | `DomainEvent`, via awaited `DomainEventDispatcher` |
+| Something happened; must be durable or leave the monolith   | `IntegrationEvent`, via `IntegrationEventPublisher` |
 
-Borderline cases default to the durable path (outbox/Kafka).
+Borderline cases default to durable publication.
 
-The event contracts and delivery paths below describe target architecture, not infrastructure a feature may assume already exists. Before implementing a feature that publishes or consumes events, verify that the contracts and implementations it uses exist and are wired. Publication uses `DomainEvent` and `EventPublisher`; internal delivery needs an awaited dispatcher, durable publication needs the transactional outbox, relay and Kafka integration, and durable consumption needs broker consumer wiring. Establish missing infrastructure as separate work. Features that do not use events need none of these prerequisites, and internal-only delivery does not require outbox/Kafka infrastructure.
+The event contracts live in `common/events/`; their guarantees are described in [Event contracts](../../docs/events.md). Before implementing a feature that dispatches, publishes or consumes events, verify that the required implementations exist and are wired. Local dispatch uses `DomainEventDispatcher`; durable publication uses `IntegrationEventPublisher` and needs a durable implementation, and durable consumption needs broker consumer wiring. Establish missing infrastructure as separate work. Features that do not use events need none of these prerequisites, and local dispatch does not require outbox/Kafka infrastructure.
 
 ## 6. `<name>.events.ts` rules
 
-- Declares the events this module owns (`UserCreated`), each extending `DomainEvent`
-  from `common/events/`.
-- Only the owning module publishes its events. Others may only consume them.
+- Declares the events this module owns (`UserCreated`). Internal business facts extend `DomainEvent`; integration messages independently extend `IntegrationEvent`, both from `common/events/`.
+- Only the owning module dispatches or publishes its events. Others may only consume them.
 - Name events in the past tense, for facts: `OrderPlaced`, not `PlaceOrder`.
 - Payloads carry IDs and the minimal business data needed, never entities, EntityManagers or other modules' types.
-- Within an existing event version, additions must be compatible with both stored payloads and existing consumers. New fields must be optional or have compatible defaults applied at runtime when older payloads are read; a TypeScript declaration alone supplies no default. Confirm existing consumers accept the additions.
-- Incompatible changes, including new required fields without compatible runtime defaults, renames, removals or changed field meanings, require a new event version and explicit handling for older payloads.
-- Publish only through the `EventPublisher` port, never via the emitter, outbox
-  or Kafka client directly.
-- Declare per event whether it is `internal`, `durable`, or both, in one place
-  (event metadata), not at call sites.
+- Within an existing integration event version, additions must be compatible with both stored payloads and existing consumers. New fields must be optional or have compatible defaults applied at runtime when older payloads are read; a TypeScript declaration alone supplies no default. Confirm existing consumers accept the additions.
+- Incompatible integration payload changes, including new required fields without compatible runtime defaults, renames, removals or changed field meanings, require a new event version and explicit handling for older payloads.
+- Dispatch domain events through `DomainEventDispatcher` and publish integration events through `IntegrationEventPublisher`, never via the emitter, outbox or Kafka client directly.
+- Map selected domain events to separate integration contracts with the data intended for other contexts or systems. Do not forward every internal event or add delivery flags to choose its path.
+- Preserve an event's ID and occurrence time when retrying dispatch or publication of the same event.
 
 ## 7. Handlers
 
-- For consistency-critical in-process events, the caller establishes the transaction and awaits the publisher inside it. Handlers use that transaction's EntityManager through injected, context-aware managers or repositories; they must not open an independent fork or transaction. Event payloads remain business data. Do only DB-local work ([MikroORM context propagation](https://mikro-orm.io/docs/transactions#context-propagation)).
-- Handlers await or return all asynchronous work so the publisher can track completion, and consistency-critical listener failures propagate to the caller. When using Nest's `@OnEvent()`, set `suppressErrors: false` for consistency-critical listeners; its default logs and suppresses failures ([NestJS events](https://docs.nestjs.com/application/events)).
-- The publisher dispatches transaction-critical listeners sequentially, or collects each listener's completion promise and waits for every started listener to settle before propagating any failure and allowing the caller to roll back. Bare `emitAsync()` is insufficient: it aggregates through `Promise.all()`, which can reject while other listeners are still running. Awaiting that aggregate alone does not wait for all started listeners on failure ([EventEmitter2](https://github.com/EventEmitter2/EventEmitter2#emitteremitasyncevent--eventns-arg1-arg2-)).
+- For consistency-critical in-process events, the caller establishes the transaction and awaits `DomainEventDispatcher.dispatch()` inside it. Handlers use that transaction's EntityManager through injected, context-aware managers or repositories; they must not open an independent fork or transaction. Event payloads remain business data. Do only DB-local work ([MikroORM context propagation](https://mikro-orm.io/docs/transactions#context-propagation)).
+- Handlers await or return all asynchronous work so the dispatcher can track completion, and consistency-critical listener failures propagate to the caller. When using Nest's `@OnEvent()`, set `suppressErrors: false` for consistency-critical listeners; its default logs and suppresses failures ([NestJS events](https://docs.nestjs.com/application/events)).
+- The dispatcher invokes transaction-critical listeners sequentially, or collects each listener's completion promise and waits for every started listener to settle before propagating any failure and allowing the caller to roll back. Bare `emitAsync()` is insufficient: it aggregates through `Promise.all()`, which can reject while other listeners are still running. Awaiting that aggregate alone does not wait for all started listeners on failure ([EventEmitter2](https://github.com/EventEmitter2/EventEmitter2#emitteremitasyncevent--eventns-arg1-arg2-)).
 - Slow or external work (email, HTTP, indexing) must go through the durable path.
 - Kafka consumers must be idempotent, because delivery is at-least-once.
 - Handlers live in the consuming module's `handlers/`.
@@ -111,10 +109,10 @@ The event contracts and delivery paths below describe target architecture, not i
 
 ## 10. Testing
 
-- Unit-test a module with fakes of the other modules' services and, when it publishes events, a fake `EventPublisher`.
+- Unit-test a module with fakes of the other modules' services and, when it uses events, a fake `DomainEventDispatcher` or `IntegrationEventPublisher` for each path it uses.
 - Test event handlers for idempotency.
-- For transaction-critical delivery, test that listener failures reach the caller, all started listeners settle before rollback, and publisher and handler writes roll back together.
-- When changing an event contract, test older stored payloads and compatibility with existing consumers.
+- For transaction-critical dispatch, test that listener failures reach the caller, all started listeners settle before rollback, and caller and handler writes roll back together.
+- When changing an integration event contract, test older stored payloads and compatibility with existing consumers.
 - Cross-module behavior is covered by e2e tests in `test/`.
 
 ## 11. Adding a new module (checklist)
