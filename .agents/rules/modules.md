@@ -66,11 +66,11 @@ Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Reposi
 |-------------------------------------------------------------|-----------------------------------------|
 | Need an answer, or want the other module to act now         | Call the other module's `*.service.ts`  |
 | Something happened; must stay consistent in this request    | `DomainEvent`, via awaited `DomainEventDispatcher` |
-| Something happened; must be durable or leave the monolith   | `IntegrationEvent`, via `IntegrationEventPublisher` |
+| Something happened; must be durable or leave the monolith   | `IntegrationEvent`, via `OutboxService` |
 
 Borderline cases default to durable publication.
 
-The event contracts live in `common/events/`; their guarantees are described in [Event contracts](../../docs/events.md). Before implementing a feature that dispatches, publishes or consumes events, verify that the required implementations exist and are wired. Local dispatch uses `DomainEventDispatcher`; durable publication uses `IntegrationEventPublisher` and needs a durable implementation, and durable consumption needs broker consumer wiring. Establish missing infrastructure as separate work. Features that do not use events need none of these prerequisites, and local dispatch does not require outbox/Kafka infrastructure.
+The event contracts live in `common/events/`; their guarantees are described in [Event contracts](../../docs/events.md). Before implementing a feature that dispatches, publishes or consumes events, verify that the required implementations exist and are wired. Local dispatch uses `DomainEventDispatcher`; durable publication uses `OutboxService` from `OutboxModule`, and durable consumption needs broker consumer wiring. Establish missing infrastructure as separate work. Features that do not use events need none of these prerequisites, and local dispatch does not require outbox/Kafka infrastructure.
 
 ## 6. `<name>.events.ts` rules
 
@@ -80,7 +80,7 @@ The event contracts live in `common/events/`; their guarantees are described in 
 - Payloads carry IDs and the minimal business data needed, never entities, EntityManagers or other modules' types.
 - Within an existing integration event version, additions must be compatible with both stored payloads and existing consumers. New fields must be optional or have compatible defaults applied at runtime when older payloads are read; a TypeScript declaration alone supplies no default. Confirm existing consumers accept the additions.
 - Incompatible integration payload changes, including new required fields without compatible runtime defaults, renames, removals or changed field meanings, require a new event version and explicit handling for older payloads.
-- Dispatch domain events through `DomainEventDispatcher` and publish integration events through `IntegrationEventPublisher`, never via the emitter, outbox or Kafka client directly.
+- Dispatch domain events through `DomainEventDispatcher` and publish integration events through `OutboxService`, never via the emitter, outbox adapter or Kafka client directly. `OutboxModule` exports only `OutboxService`; the shared `IntegrationEventPublisher` contract is not an injection token provided by the module.
 - Map selected domain events to separate integration contracts with the data intended for other contexts or systems. Do not forward every internal event or add delivery flags to choose its path.
 - Preserve an event's ID and occurrence time when retrying dispatch or publication of the same event.
 
@@ -109,7 +109,7 @@ The event contracts live in `common/events/`; their guarantees are described in 
 
 ## 10. Testing
 
-- Unit-test a module with fakes of the other modules' services and, when it uses events, a fake `DomainEventDispatcher` or `IntegrationEventPublisher` for each path it uses.
+- Unit-test a module with fakes of the other modules' services and, when it uses events, a fake `DomainEventDispatcher` or `OutboxService` for each path it uses.
 - Test event handlers for idempotency.
 - For transaction-critical dispatch, test that listener failures reach the caller, all started listeners settle before rollback, and caller and handler writes roll back together.
 - When changing an integration event contract, test older stored payloads and compatibility with existing consumers.
