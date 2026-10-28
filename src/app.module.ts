@@ -3,16 +3,15 @@ import {
   ValidationPipe
 } from '@nestjs/common';
 
-import { AuthenticationModule } from '@nestjs/authentication';
-import { AuthorizationModule } from '@nestjs/authorization';
-import { APP_PIPE } from '@nestjs/core';
-import { AppController } from './app.controller.js';
-
 import {
   ConfigModule,
   ConfigService
 } from '@nestjs/config';
 
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { APP_PIPE } from '@nestjs/core';
+import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
@@ -33,8 +32,8 @@ import { MessageBrokerModule } from './infrastructure/message-broker/message-bro
         clientUrl: config.getOrThrow<string>('DATABASE_URL'),
       }),
     }),
-    HealthModule,
     MessageBrokerModule,
+    HealthModule
   ],
   controllers: [AppController],
   providers: [
