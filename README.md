@@ -49,6 +49,7 @@ Initialization scripts live in `scripts/init/`:
 - `001.database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations, and runs `DatabaseSeeder` from
   compiled JavaScript.
 - `010.debezium.mjs` prepares PostgreSQL replication for Debezium after database initialization.
+- `015.outbox.mjs` prepares the outbox publication and registers its Debezium connector.
 - `020.storage.mjs` waits up to 60 seconds for storage, creates the configured bucket if missing, and applies the
   public-read policy for objects under `public/`.
 
@@ -58,7 +59,9 @@ provision buckets.
 
 ## Kafka and Debezium
 
-The development stack includes Kafka and Debezium as a foundation for database change capture, event publishing, and downstream data synchronization. See the [Kafka and Debezium guide](docs/kafka-and-debezium.md) for configuration and operation.
+The development stack includes a transactional outbox backed by PostgreSQL, Debezium, and Kafka for durable event publishing. See the [Kafka and Debezium guide](docs/kafka-and-debezium.md) for usage and operation.
+
+The [event contracts guide](docs/events.md) describes domain events, integration events, and their dispatch and publication guarantees.
 
 ## Database seeding
 
