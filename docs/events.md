@@ -31,9 +31,13 @@ registered first.
 
 ## Integration publication
 
-Modules inject `IntegrationEventPublisher` and call `publish()` with an
-`IntegrationEvent` intended for other contexts or systems. The port does not
-prescribe a database, relay, or broker. Its implementation defines transaction
-requirements and what successful completion of `publish()` guarantees;
-completion does not imply that downstream consumers have processed the event.
-Consumers must tolerate duplicate delivery.
+Modules import `OutboxModule`, inject `OutboxService`, and call `publish()` with
+an `IntegrationEvent` intended for other contexts or systems. `OutboxService`
+implements the shared `IntegrationEventPublisher` contract. `OutboxModule`
+exports only `OutboxService`; its adapter and provider bindings are private.
+
+Call `publish()` inside the business transaction. A successful call stages the
+event; the outermost transaction must commit before the business changes and
+outbox event become durable. Completion does not imply that the relay has
+delivered the event or that downstream consumers have processed it. Consumers
+must tolerate duplicate delivery.
