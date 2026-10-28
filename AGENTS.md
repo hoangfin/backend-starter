@@ -1,3 +1,7 @@
+### Feature Planning
+
+When working under `specs/`, follow `.agents/rules/specs.md`.
+
 ### Research Before Implementation
 
 When working on unfamiliar features, avoid starting from scratch. Before planning or implementing, research established
