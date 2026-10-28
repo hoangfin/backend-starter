@@ -14,9 +14,11 @@ An infrastructure area is a technical integration (storage, database, messaging,
 ```text
 src/infrastructure/
   <area>/                             # one folder per area
-    exceptions/                       # the area's exceptions
-      *.exception.ts
+    <area>.entity.ts                  # preferred when the area has one entity file
+    entities/                         # use when the area has multiple entity files
+      *.entity.ts
     <area>.module.ts
+    <area>.exception.ts               # the area's exceptions
     <area>.config.ts                  # shared settings, provider selection and registration
     <area>.service.ts                 # provider-neutral API that modules inject
     <area>.adapter.ts                 # abstract class every provider adapter implements
@@ -29,6 +31,8 @@ src/infrastructure/
       <provider>-<area>.client.ts     # creates the SDK client and provides it under its own token
       *.spec.ts                       # unit tests for provider source files
 ```
+
+For area-owned entities, prefer `<area>.entity.ts` at the area root when there is a single entity file. When the area has multiple entity files, place them in `entities/` with descriptive `*.entity.ts` names.
 
 Which files an area has depends on its kind (section 3). A service area has the root service, adapter and interface files. A provider client file is needed when the SDK exposes a client object; provider config files are needed when the provider has settings. Add `<area>-<concept>.ts` only when a concept has rules of its own (validation, normalization): such a value object has a private constructor and a static `parse()`, so an invalid value can't exist. A shared-contract implementation area has no `<area>.service.ts`, `<area>.adapter.ts` or `<area>.interface.ts`: its adapters implement the `common/` contract instead. A configured third-party module has `<area>.module.ts`, `<area>.config.ts` and provider-specific config factories as needed; it does not need a custom service or adapter hierarchy.
 
