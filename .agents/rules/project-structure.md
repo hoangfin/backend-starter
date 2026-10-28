@@ -42,7 +42,7 @@ test/                     # e2e tests
 These apply to modules (`modules/`, see `modules.md`) and infrastructure areas (`infrastructure/`, see `infrastructure.md`) alike.
 
 - Each has its own kebab-case folder named after what it does, holding `<name>.module.ts`.
-- Settings it alone reads live in `<name>.config.ts` in its folder. The default export is `registerAs('<name>', …)`; the factory validates `process.env` and throws on invalid values, so a misconfigured app fails at startup. The module loads it with `ConfigModule.forFeature(<name>Config)`, and its providers inject `@Inject(<name>Config.KEY)` typed as `ConfigType<typeof <name>Config>`. Config files remain private except for the native transport bootstrap access described in section 4.
+- Settings it alone reads live in `<name>.config.ts` in its folder. The default export is `registerAs('<name>', …)`; the factory validates `process.env` and throws on invalid values, so a misconfigured app fails at startup. The module loads it with `ConfigModule.forFeature(<name>Config)`, and its providers inject `@Inject(<name>Config.KEY)` typed as `ConfigType<typeof <name>Config>`. Infrastructure provider settings are the exception: their private validated factories live in `<provider>/<provider>-<area>.config.ts` and are called only for the selected provider by the area's config factory (`infrastructure.md` section 2). Config files remain private except for the native transport bootstrap access described in section 4.
 - Custom, transport-neutral exceptions live in the owning module's or area's `exceptions/` folder, one class per file, as `<name>.exception.ts` exporting `<Name>Exception`. Each extends `AppException` (section 6) and declares a stable `code`. Extend another of its own exceptions only when callers handle both the same way.
 - Exception contracts follow the service boundary (`services.md`): infrastructure services expose their area's declared transport-neutral exceptions; module services translate application exceptions into Nest's built-in HTTP exceptions. Cross-module callers of those module services receive the translated HTTP exceptions. A public `exceptions/` folder permits importing its types, but callers can catch an original application exception only at a boundary that actually exposes it. Use built-in HTTP exceptions directly without requiring an `AppException` subclass ([NestJS exceptions](https://docs.nestjs.com/exception-filters#built-in-http-exceptions)).
 - Unit tests sit next to the file they test as `*.spec.ts`.
@@ -138,6 +138,7 @@ Forbidden:
 | A handler reacting to another module's event                          | `modules/<consumer>/handlers/`    |
 | An integration with an external service or library (S3, mailer)       | `infrastructure/<area>/`          |
 | Settings only one module or area reads                                | `<its folder>/<name>.config.ts`   |
+| Settings specific to an infrastructure provider                       | `infrastructure/<area>/<provider>/<provider>-<area>.config.ts` |
 | App-wide settings                                                     | `config/`                         |
 | A custom, transport-neutral exception owned by a module or area       | `<its folder>/exceptions/`        |
 | The base class for custom, transport-neutral exceptions               | `common/exceptions/`              |
