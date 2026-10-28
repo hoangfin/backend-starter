@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
+    "pretest:e2e": "npm run build",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "mikro-orm": "npm run build && node --env-file-if-exists=.env ./node_modules/@mikro-orm/cli/cli.js",
     "migration:create": "npm run mikro-orm -- migration:create --path ./src/migrations",
