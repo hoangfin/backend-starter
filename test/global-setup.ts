@@ -10,6 +10,7 @@ import {
 
 import { startPostgres } from './resources/postgres.js';
 import { startKafka } from './resources/kafka.js';
+import { startKafkaConnect } from './resources/kafka-connect.js';
 import { type TestResources } from './resources/types.js';
 
 export async function setup() {
@@ -27,10 +28,18 @@ export async function setup() {
     const seaweedfs = await startStorage(resources);
     const { kafka, kafkaBrokers } = await startKafka(resources);
 
+    const connect = await startKafkaConnect({
+      resources,
+      brokers: 'kafka:29092',
+      clientUrl
+    });
+
+    const connectUrl = `http://${connect.getHost()}:${connect.getMappedPort(8083)}`;
     const s3Endpoint = `http://${seaweedfs.getHost()}:${seaweedfs.getMappedPort(8333)}`;
 
     Object.assign(process.env, s3, {
       DATABASE_URL: clientUrl,
+      KAFKA_CONNECT_URL: connectUrl,
       TEST_KAFKA_CONTAINER_ID: kafka.getId(),
       TEST_KAFKA_BROKERS: kafkaBrokers,
       S3_ENDPOINT: s3Endpoint,
