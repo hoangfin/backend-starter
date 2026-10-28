@@ -13,6 +13,7 @@ paths:
 - Write named imports containing two or more specifiers across multiple lines, with one specifier per line. Put the opening brace on the `import` line and the closing brace on the `from` line. Single-specifier imports may remain inline.
 - Group multiline import declarations before single-line import declarations. Separate each multiline import from adjacent imports with one blank line, and keep single-line imports consecutive. Preserve the relative order within each group and any import ordering required for module initialization.
 - Always write ternary expressions across multiple lines, even when short: keep the condition on the first line, then put `?` and `:` at the start of separate lines, indented one level. Keep any leading `return` or assignment on the condition's line.
+- In multiline boolean expressions, put each condition on its own line and place `||` and `&&` at the start of continuation lines. Preserve parentheses and logical grouping when mixing operators.
 
 ```ts
 import {
