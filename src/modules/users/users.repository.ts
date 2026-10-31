@@ -11,13 +11,17 @@ import {
   type PagePaginatedResult
 } from '../../common/interfaces/pagination.interface.js';
 
+import {
+  type UserDisabledBy,
+  type UserStatus
+} from './users.interface.js';
+
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 import { UserIdentity } from './entities/user-identity.entity.js';
 import { User as UserEntity } from './entities/user.entity.js';
 import { EmailAlreadyInUseException } from './users.exception.js';
-import { type UserStatus } from './users.interface.js';
 
 interface FindUsersPageOptions extends PagePaginationOptions {
   search?: string;
@@ -135,6 +139,68 @@ export class UsersRepository {
     });
 
     return count > 0;
+  }
+
+  async isActive(id: string): Promise<boolean> {
+    const count = await this.userEntityRepository.count({
+      id,
+      status: 'active'
+    });
+
+    return count > 0;
+  }
+
+  async lockAccountStatusChanges(): Promise<void> {
+    // Serialize status transitions so two administrators cannot disable the last two accounts together.
+    await this.userEntityRepository
+      .getEntityManager()
+      .execute('select pg_advisory_xact_lock(614839201)');
+  }
+
+  async countActiveAdministrators(): Promise<number> {
+    return this.userEntityRepository.count({
+      role: 'admin',
+      status: 'active'
+    });
+  }
+
+  async disableAccount(id: string, disabledBy: UserDisabledBy): Promise<boolean> {
+    const filter: FilterQuery<UserEntity> = { id };
+
+    if (disabledBy === 'self') {
+      filter.status = 'active';
+    }
+
+    const disabledAt = new Date();
+
+    const rowsAffected = await this.userEntityRepository.nativeUpdate(filter, {
+      status: 'disabled',
+      disabledBy,
+      disabledAt,
+      updatedAt: disabledAt
+    });
+
+    return rowsAffected > 0;
+  }
+
+  async restoreAccount(id: string, disabledBy: UserDisabledBy): Promise<boolean> {
+    const filter: FilterQuery<UserEntity> = {
+      id,
+      status: 'disabled'
+    };
+
+    if (disabledBy === 'self') {
+      filter.disabledBy = 'self';
+    }
+
+    const rowsAffected = await this.userEntityRepository.nativeUpdate(filter, {
+      status: 'active',
+      disabledBy: null,
+      disabledAt: null,
+      updatedAt: new Date()
+    });
+
+    return rowsAffected > 0;
   }
 
   async updateProfile(id: string, name?: string): Promise<UserEntity | null> {

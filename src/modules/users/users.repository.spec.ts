@@ -1,4 +1,5 @@
 import {
+  CheckConstraintViolationException,
   type RequiredEntityData,
   UniqueConstraintViolationException
 } from '@mikro-orm/core';
@@ -13,6 +14,7 @@ import {
   type StartedPostgreSqlContainer
 } from '@testcontainers/postgresql';
 
+import { type UserDisabledBy } from './users.interface.js';
 import { randomUUID } from 'node:crypto';
 import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { vi } from 'vitest';
@@ -75,6 +77,7 @@ describe('UsersRepository', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await orm.em.execute('truncate table "user" cascade');
   });
 
@@ -149,6 +152,178 @@ describe('UsersRepository', () => {
     await expect(usersRepository.findCredentialsById(randomUUID())).resolves.toBeNull();
   });
 
+  it('does not install a password through conditional replacement on a passwordless user', async () => {
+    const user = await createUser();
+
+    await expect(usersRepository.replacePasswordHash({
+      id: user.id,
+      currentPasswordHash: 'unmatched-hash',
+      passwordHash: 'new-hash'
+    })).resolves.toBe(false);
+
+    await expect(usersRepository.findCredentialsById(user.id)).resolves.toEqual(user);
+  });
+
+  const missingBooleanCases: Array<{
+    scenario: string;
+    data?: CreateUserOverrides;
+    run: (repository: UsersRepository, id: string) => Promise<boolean>;
+  }> = [
+    {
+      scenario: 'checking whether a missing user is active',
+      run: (repository, id) => repository.isActive(id)
+    },
+    {
+      scenario: 'self-disabling a missing user',
+      run: (repository, id) => repository.disableAccount(id, 'self')
+    },
+    {
+      scenario: 'administrator-disabling a missing user',
+      run: (repository, id) => repository.disableAccount(id, 'admin')
+    },
+    {
+      scenario: 'self-restoring a missing user',
+      data: {
+        status: 'disabled',
+        disabledBy: 'self',
+        disabledAt: new Date('2026-01-01T00:00:00Z')
+      },
+      run: (repository, id) => repository.restoreAccount(id, 'self')
+    },
+    {
+      scenario: 'administrator-restoring a missing user',
+      data: {
+        status: 'disabled',
+        disabledBy: 'admin',
+        disabledAt: new Date('2026-01-01T00:00:00Z')
+      },
+      run: (repository, id) => repository.restoreAccount(id, 'admin')
+    },
+    {
+      scenario: 'conditionally replacing a missing user password',
+      run: (repository, id) => repository.replacePasswordHash({
+        id,
+        currentPasswordHash: 'stored-hash',
+        passwordHash: 'new-hash'
+      })
+    }
+  ];
+
+  it.each(missingBooleanCases)('returns false when $scenario without changing another user', async ({ data, run }) => {
+    const user = await createUser({
+      passwordHash: 'stored-hash',
+      ...data
+    });
+
+    await expect(run(usersRepository, randomUUID())).resolves.toBe(false);
+    await expect(usersRepository.findCredentialsById(user.id)).resolves.toEqual(user);
+  });
+
+  const pageFilterCases: Array<{
+    scenario: string;
+    options: Pick<Parameters<UsersRepository['findPage']>[0], 'search' | 'status'>;
+    expectedEmails: Array<string>;
+  }> = [
+    {
+      scenario: 'active status',
+      options: { status: 'active' },
+      expectedEmails: ['ada@example.com', 'other@example.com']
+    },
+    {
+      scenario: 'disabled status',
+      options: { status: 'disabled' },
+      expectedEmails: ['disabled@example.com', 'unmatched@example.com']
+    },
+    {
+      scenario: 'combined status and name search',
+      options: {
+        status: 'disabled',
+        search: 'Ada'
+      },
+      expectedEmails: ['disabled@example.com']
+    },
+    {
+      scenario: 'case-insensitive email search',
+      options: { search: 'ADA@EXAMPLE' },
+      expectedEmails: ['ada@example.com']
+    },
+    {
+      scenario: 'trimmed name search',
+      options: { search: '  unrelated  ' },
+      expectedEmails: ['other@example.com']
+    },
+    {
+      scenario: 'Unicode-normalized name search',
+      options: { search: 'E\u0301lodie' },
+      expectedEmails: ['ada@example.com']
+    },
+    {
+      scenario: 'whitespace-only search',
+      options: { search: ' \t ' },
+      expectedEmails: ['ada@example.com', 'disabled@example.com', 'other@example.com', 'unmatched@example.com']
+    },
+    {
+      scenario: 'a search with no matches',
+      options: { search: 'not-present' },
+      expectedEmails: []
+    }
+  ];
+
+  it.each(pageFilterCases)('filters page items and totals for $scenario', async ({ options, expectedEmails }) => {
+    await Promise.all([
+      createUser({
+        email: 'ada@example.com',
+        name: 'Ada Élodie'
+      }),
+      createUser({
+        email: 'disabled@example.com',
+        name: 'Ada',
+        status: 'disabled',
+        disabledBy: 'admin'
+      }),
+      createUser({
+        email: 'other@example.com',
+        name: 'Unrelated'
+      }),
+      createUser({
+        email: 'unmatched@example.com',
+        name: 'Grace',
+        status: 'disabled',
+        disabledBy: 'self'
+      })
+    ]);
+
+    const result = await usersRepository.findPage({
+      page: 1,
+      limit: 20,
+      ...options
+    });
+
+    expect(result.items.map((user) => user.email).sort()).toEqual(expectedEmails);
+    expect(result.total).toBe(expectedEmails.length);
+  });
+
+  it('orders users by newest creation timestamp before applying pagination', async () => {
+    const [oldest, newest, middle] = await Promise.all([
+      createUser({ createdAt: new Date('2026-01-01T00:00:00Z') }),
+      createUser({ createdAt: new Date('2026-01-03T00:00:00Z') }),
+      createUser({ createdAt: new Date('2026-01-02T00:00:00Z') })
+    ]);
+
+    const firstPage = await usersRepository.findPage({
+      page: 1,
+      limit: 2
+    });
+
+    const secondPage = await usersRepository.findPage({
+      page: 2,
+      limit: 2
+    });
+
+    expect(firstPage.items.map((user) => user.id)).toEqual([newest.id, middle.id]);
+    expect(secondPage.items.map((user) => user.id)).toEqual([oldest.id]);
+  });
+
   it('searches literal wildcard characters and orders equal timestamps by ID across pages', async () => {
     const matching = await createUser({ name: 'A%_\\B' });
     await createUser({ name: 'AnythingB' });
@@ -173,6 +348,54 @@ describe('UsersRepository', () => {
     expect(firstPage.total).toBe(2);
     expect(secondPage.total).toBe(2);
     expect([firstPage.items[0]?.id, secondPage.items[0]?.id]).toEqual(expectedIds);
+  });
+
+  const literalSearchCases: Array<{
+    scenario: string;
+    params: {
+      search: string;
+      matchingName: string;
+      decoyName: string;
+    };
+  }> = [
+    {
+      scenario: 'percent',
+      params: {
+        search: 'marker%end',
+        matchingName: 'marker%end',
+        decoyName: 'markerXYZend'
+      }
+    },
+    {
+      scenario: 'underscore',
+      params: {
+        search: 'marker_end',
+        matchingName: 'marker_end',
+        decoyName: 'markerXend'
+      }
+    },
+    {
+      scenario: 'backslash',
+      params: {
+        search: 'marker\\end',
+        matchingName: 'marker\\end',
+        decoyName: 'markerend'
+      }
+    }
+  ];
+
+  it.each(literalSearchCases)('treats $scenario literally in search', async ({ params }) => {
+    const matching = await createUser({ name: params.matchingName });
+    await createUser({ name: params.decoyName });
+
+    const result = await usersRepository.findPage({
+      page: 1,
+      limit: 20,
+      search: params.search
+    });
+
+    expect(result.items.map((user) => user.id)).toEqual([matching.id]);
+    expect(result.total).toBe(1);
   });
 
   const pageMetadataCases: {
@@ -254,9 +477,12 @@ describe('UsersRepository', () => {
     });
   });
 
-  it('checks the persisted admin role and account status', async () => {
+  it('checks the persisted admin role and account status for the requested user', async () => {
     const user = await createUser();
+    await createUser({ role: 'admin' });
+
     await expect(usersRepository.isAdministrator(user.id)).resolves.toBe(false);
+    await expect(usersRepository.isAdministrator(randomUUID())).resolves.toBe(false);
 
     await em.nativeUpdate(UserEntity, { id: user.id }, { role: 'admin' });
     await expect(usersRepository.isAdministrator(user.id)).resolves.toBe(true);
@@ -272,6 +498,321 @@ describe('UsersRepository', () => {
     await expect(usersRepository.isAdministrator(user.id)).resolves.toBe(false);
     await expect(usersRepository.isAdministrator(randomUUID())).resolves.toBe(false);
   });
+
+  const activeStatusCases: Array<{
+    scenario: string;
+    data: CreateUserOverrides;
+    expected: boolean;
+  }> = [
+    {
+      scenario: 'an active user',
+      data: {},
+      expected: true
+    },
+    {
+      scenario: 'a self-disabled user',
+      data: {
+        status: 'disabled',
+        disabledBy: 'self'
+      },
+      expected: false
+    },
+    {
+      scenario: 'an administrator-disabled user',
+      data: {
+        status: 'disabled',
+        disabledBy: 'admin'
+      },
+      expected: false
+    }
+  ];
+
+  it.each(activeStatusCases)('checks persisted activity for $scenario', async ({ data, expected }) => {
+    const user = await createUser(data);
+
+    await expect(usersRepository.isActive(user.id)).resolves.toBe(expected);
+  });
+
+  const administratorCountCases: Array<{
+    scenario: string;
+    data: Array<CreateUserOverrides>;
+    expected: number;
+  }> = [
+    {
+      scenario: 'no users',
+      data: [],
+      expected: 0
+    },
+    {
+      scenario: 'only regular users and disabled administrators',
+      data: [
+        {},
+        {
+          role: 'admin',
+          status: 'disabled',
+          disabledBy: 'admin'
+        }
+      ],
+      expected: 0
+    },
+    {
+      scenario: 'multiple active administrators mixed with other accounts',
+      data: [
+        { role: 'admin' },
+        { role: 'admin' },
+        {},
+        {
+          role: 'admin',
+          status: 'disabled',
+          disabledBy: 'self'
+        }
+      ],
+      expected: 2
+    }
+  ];
+
+  it.each(administratorCountCases)('counts active administrators with $scenario', async ({ data, expected }) => {
+    await Promise.all(data.map((overrides) => createUser(overrides)));
+
+    await expect(usersRepository.countActiveAdministrators()).resolves.toBe(expected);
+  });
+
+  const disableCases: Array<{
+    scenario: string;
+    data: CreateUserOverrides;
+    disabledBy: UserDisabledBy;
+  }> = [
+    {
+      scenario: 'self-disabling an active account',
+      data: {},
+      disabledBy: 'self'
+    },
+    {
+      scenario: 'administrator-disabling an active account',
+      data: {},
+      disabledBy: 'admin'
+    },
+    {
+      scenario: 'replacing self-deactivation with administrator supervision',
+      data: {
+        status: 'disabled',
+        disabledBy: 'self',
+        disabledAt: new Date('2026-01-01T00:00:00Z')
+      },
+      disabledBy: 'admin'
+    }
+  ];
+
+  it.each(disableCases)('persists the authority and timestamps when $scenario', async ({ data, disabledBy }) => {
+    const user = await createUser(data);
+    const changedAt = new Date('2026-02-01T00:00:00Z');
+    vi.setSystemTime(changedAt);
+
+    await expect(usersRepository.disableAccount(user.id, disabledBy)).resolves.toBe(true);
+
+    const stored = await createRepository(orm.em.fork()).findById(user.id);
+
+    expect(stored).toMatchObject({
+      ...userFields(user),
+      status: 'disabled',
+      disabledBy,
+      disabledAt: expect.any(Date)
+    });
+
+    expect(stored?.disabledAt?.getTime()).toBe(changedAt.getTime());
+    expect(stored?.updatedAt.getTime()).toBe(changedAt.getTime());
+  });
+
+  const rejectedDisableCases: Array<{
+    scenario: string;
+    disabledBy: UserDisabledBy;
+  }> = [
+    {
+      scenario: 'a self-disabled account',
+      disabledBy: 'self'
+    },
+    {
+      scenario: 'an administrator-disabled account',
+      disabledBy: 'admin'
+    }
+  ];
+
+  it.each(rejectedDisableCases)('does not self-disable $scenario again or change its timestamps', async ({ disabledBy }) => {
+    const user = await createUser({
+      status: 'disabled',
+      disabledBy,
+      disabledAt: new Date('2026-01-01T00:00:00Z')
+    });
+
+    vi.setSystemTime(new Date('2026-02-01T00:00:00Z'));
+
+    await expect(usersRepository.disableAccount(user.id, 'self')).resolves.toBe(false);
+
+    const stored = await createRepository(orm.em.fork()).findById(user.id);
+    expect(stored).toMatchObject(userFields(user));
+    expect(stored?.disabledAt?.getTime()).toBe(user.disabledAt?.getTime());
+    expect(stored?.updatedAt.getTime()).toBe(user.updatedAt.getTime());
+  });
+
+  const restoreCases: Array<{
+    scenario: string;
+    previousDisabledBy: UserDisabledBy;
+    disabledBy: UserDisabledBy;
+  }> = [
+    {
+      scenario: 'self-restoring a self-disabled account',
+      previousDisabledBy: 'self',
+      disabledBy: 'self'
+    },
+    {
+      scenario: 'administrator-restoring a self-disabled account',
+      previousDisabledBy: 'self',
+      disabledBy: 'admin'
+    },
+    {
+      scenario: 'administrator-restoring an administrator-disabled account',
+      previousDisabledBy: 'admin',
+      disabledBy: 'admin'
+    }
+  ];
+
+  it.each(restoreCases)('clears disable metadata and updates the timestamp when $scenario', async ({ previousDisabledBy, disabledBy }) => {
+    const user = await createUser({
+      status: 'disabled',
+      disabledBy: previousDisabledBy,
+      disabledAt: new Date('2026-01-01T00:00:00Z')
+    });
+
+    const bystander = await createUser({
+      status: 'disabled',
+      disabledBy: previousDisabledBy,
+      disabledAt: new Date('2026-01-01T00:00:00Z'),
+      updatedAt: new Date('2026-01-01T00:00:00Z')
+    });
+
+    const changedAt = new Date('2026-02-01T00:00:00Z');
+    vi.setSystemTime(changedAt);
+
+    await expect(usersRepository.restoreAccount(user.id, disabledBy)).resolves.toBe(true);
+
+    const stored = await createRepository(orm.em.fork()).findById(user.id);
+
+    expect(stored).toMatchObject({
+      ...userFields(user),
+      status: 'active',
+      disabledBy: null,
+      disabledAt: null
+    });
+
+    expect(stored?.updatedAt.getTime()).toBe(changedAt.getTime());
+
+    const storedBystander = await createRepository(orm.em.fork()).findById(bystander.id);
+    expect(storedBystander).toMatchObject(userFields(bystander));
+    expect(storedBystander?.disabledAt?.getTime()).toBe(bystander.disabledAt?.getTime());
+    expect(storedBystander?.updatedAt.getTime()).toBe(bystander.updatedAt.getTime());
+  });
+
+  const rejectedRestoreCases: Array<{
+    scenario: string;
+    data: CreateUserOverrides;
+    disabledBy: UserDisabledBy;
+  }> = [
+    {
+      scenario: 'self-restoring an administrator-disabled account',
+      data: {
+        status: 'disabled',
+        disabledBy: 'admin',
+        disabledAt: new Date('2026-01-01T00:00:00Z')
+      },
+      disabledBy: 'self'
+    },
+    {
+      scenario: 'self-restoring an active account',
+      data: {},
+      disabledBy: 'self'
+    },
+    {
+      scenario: 'administrator-restoring an active account',
+      data: {},
+      disabledBy: 'admin'
+    }
+  ];
+
+  it.each(rejectedRestoreCases)('returns false and preserves the account when $scenario', async ({ data, disabledBy }) => {
+    const user = await createUser(data);
+    vi.setSystemTime(new Date('2026-02-01T00:00:00Z'));
+
+    await expect(usersRepository.restoreAccount(user.id, disabledBy)).resolves.toBe(false);
+
+    const stored = await createRepository(orm.em.fork()).findById(user.id);
+    expect(stored).toMatchObject(userFields(user));
+    expect(stored?.disabledAt?.getTime()).toBe(user.disabledAt?.getTime());
+    expect(stored?.updatedAt.getTime()).toBe(user.updatedAt.getTime());
+  });
+
+  const statusLockCases: Array<{
+    scenario: string;
+    finish: (manager: EntityManager) => Promise<void>;
+  }> = [
+    {
+      scenario: 'commit',
+      finish: (manager) => manager.commit()
+    },
+    {
+      scenario: 'rollback',
+      finish: (manager) => manager.rollback()
+    }
+  ];
+
+  it.each(statusLockCases)('holds the status lock until $scenario and then releases it', async ({ finish }) => {
+    const firstManager = orm.em.fork();
+    const applicationName = `account-status-${randomUUID()}`;
+    await firstManager.begin();
+
+    try {
+      await createRepository(firstManager).lockAccountStatusChanges();
+
+      const secondResult = Promise.allSettled([
+        orm.em.fork().transactional(async (manager) => {
+          await manager.execute("select set_config('application_name', ?, true)", [applicationName]);
+          await manager.execute("set local lock_timeout = '6s'");
+          await createRepository(manager).lockAccountStatusChanges();
+
+          return true;
+        })
+      ]);
+
+      try {
+        await vi.waitFor(async () => {
+          const waiting = await orm.em.execute<Array<{ count: number }>>(
+            "select count(*)::int as count from pg_stat_activity where application_name = ? and wait_event_type = 'Lock'",
+            [applicationName]
+          );
+
+          expect(waiting[0]?.count).toBe(1);
+        }, { timeout: 5_000 });
+
+        await finish(firstManager);
+
+        await expect(secondResult).resolves.toEqual([
+          {
+            status: 'fulfilled',
+            value: true
+          }
+        ]);
+      } finally {
+        if (firstManager.isInTransaction()) {
+          await firstManager.rollback();
+        }
+
+        await secondResult;
+      }
+    } finally {
+      if (firstManager.isInTransaction()) {
+        await firstManager.rollback();
+      }
+    }
+  }, 10_000);
 
   it('creates a normalized user entity with persisted defaults', async () => {
     const user = await createUser({ email: '  E\u0301XAMPLE@EXAMPLE.COM  ' });
@@ -478,6 +1019,54 @@ describe('UsersRepository', () => {
     });
   });
 
+  const writeTimestampCases: Array<{
+    scenario: string;
+    run: (repository: UsersRepository, user: UserEntity) => Promise<unknown>;
+  }> = [
+    {
+      scenario: 'updating a profile',
+      run: (repository, user) => repository.updateProfile(user.id, 'Changed')
+    },
+    {
+      scenario: 'conditionally replacing a password',
+      run: (repository, user) => repository.replacePasswordHash({
+        id: user.id,
+        currentPasswordHash: 'stored-hash',
+        passwordHash: 'new-hash'
+      })
+    },
+    {
+      scenario: 'updating a password',
+      run: (repository, user) => repository.updatePasswordHash(user.id, 'new-hash')
+    },
+    {
+      scenario: 'changing an email',
+      run: (repository, user) => repository.updateEmail(user.id, 'changed@example.com')
+    },
+    {
+      scenario: 'verifying an email',
+      run: (repository, user) => repository.markEmailVerified(user.id, user.email)
+    },
+    {
+      scenario: 'replacing an avatar',
+      run: (repository, user) => repository.replaceAvatarKey(user.id, 'public/avatars/new.webp')
+    }
+  ];
+
+  it.each(writeTimestampCases)('persists updatedAt when $scenario', async ({ run }) => {
+    const user = await createUser({
+      passwordHash: 'stored-hash',
+      updatedAt: new Date('2026-01-01T00:00:00Z')
+    });
+
+    const changedAt = new Date('2026-02-01T00:00:00Z');
+    vi.setSystemTime(changedAt);
+    await run(usersRepository, user);
+
+    const stored = await createRepository(orm.em.fork()).findById(user.id);
+    expect(stored?.updatedAt.getTime()).toBe(changedAt.getTime());
+  });
+
   it('normalizes a changed email and resets verification while preserving credentials', async () => {
     const passwordHash = 'stored-password-hash';
 
@@ -552,6 +1141,10 @@ describe('UsersRepository', () => {
     {
       scenario: 'changing a missing user email',
       run: (repository) => repository.updateEmail(randomUUID(), 'missing@example.com')
+    },
+    {
+      scenario: 'applying an empty profile patch to a missing user',
+      run: (repository) => repository.updateProfile(randomUUID())
     },
     {
       scenario: 'replacing a missing user avatar',
@@ -969,6 +1562,29 @@ describe('UsersRepository', () => {
     });
   });
 
+  it('preserves an unrelated database failure when changing an email without changing the stored account', async () => {
+    const user = await createUser({ emailVerified: true });
+
+    await em.execute(`
+      alter table "user" add constraint user_email_domain_test_check
+        check (email not like '%@blocked.example')
+    `);
+
+    try {
+      await expect(usersRepository.updateEmail(user.id, 'new@blocked.example')).rejects.toMatchObject({
+        constructor: CheckConstraintViolationException,
+        constraint: 'user_email_domain_test_check'
+      });
+
+      await expect(createRepository(orm.em.fork()).findById(user.id)).resolves.toMatchObject({
+        ...userFields(user),
+        updatedAt: user.updatedAt
+      });
+    } finally {
+      await em.execute('alter table "user" drop constraint user_email_domain_test_check');
+    }
+  });
+
   it('preserves an unrelated uniqueness failure when creating a user', async () => {
     const passwordHash = randomUUID();
     await createUser({ passwordHash });
@@ -1047,10 +1663,13 @@ describe('UsersRepository', () => {
     const gate = orm.em
       .fork()
       .transactional(async (manager) => {
+        await manager.execute("set local statement_timeout = '6s'");
         await manager.execute('select pg_advisory_xact_lock(6134438)');
         signalReady();
         await released;
       });
+
+    const pendingOperations: Array<Promise<unknown>> = [];
 
     async function insertCompetingLink(): Promise<void> {
       try {
@@ -1063,10 +1682,14 @@ describe('UsersRepository', () => {
           expect(waiting[0]?.count).toBe(1);
         }, { timeout: 5_000 });
 
-        await orm.em.execute(
-          'insert into user_identity (id, user_id, provider, subject, created_at) values (?, ?, ?, ?, current_timestamp)',
-          [randomUUID(), winner.id, 'test', subject]
-        );
+        await orm.em.fork().transactional(async (manager) => {
+          await manager.execute("set local statement_timeout = '3s'");
+
+          await manager.execute(
+            'insert into user_identity (id, user_id, provider, subject, created_at) values (?, ?, ?, ?, current_timestamp)',
+            [randomUUID(), winner.id, 'test', subject]
+          );
+        });
       } finally {
         releaseGate();
       }
@@ -1075,23 +1698,25 @@ describe('UsersRepository', () => {
     try {
       await Promise.race([ready, gate]);
 
-      const [linked] = await Promise.all([
-        em.transactional(async (manager) => {
-          await manager.execute("select set_config('test.wait_for_identity_insert', 'on', true)");
-          const transactionalUsersRepository = createRepository(manager);
+      const linking = em.transactional(async (manager) => {
+        await manager.execute("set local statement_timeout = '6s'");
+        await manager.execute("select set_config('test.wait_for_identity_insert', 'on', true)");
+        const transactionalUsersRepository = createRepository(manager);
 
-          const result = await transactionalUsersRepository.linkIdentity({
-            id: callerId,
-            provider: 'test',
-            subject
-          });
+        const result = await transactionalUsersRepository.linkIdentity({
+          id: callerId,
+          provider: 'test',
+          subject
+        });
 
-          await transactionalUsersRepository.updatePasswordHash(user.id, passwordHash);
+        await transactionalUsersRepository.updatePasswordHash(user.id, passwordHash);
 
-          return result;
-        }),
-        insertCompetingLink()
-      ]);
+        return result;
+      });
+
+      const competingLink = insertCompetingLink();
+      pendingOperations.push(linking, competingLink);
+      const [linked] = await Promise.all([linking, competingLink]);
 
       const expected = winnerMatches
         ? expect.objectContaining(userFields(user))
@@ -1102,6 +1727,7 @@ describe('UsersRepository', () => {
       await expect(usersRepository.findCredentials(user.email)).resolves.toMatchObject({ passwordHash });
     } finally {
       releaseGate();
+      await Promise.allSettled(pendingOperations);
       await gate;
     }
   }, 10_000);
