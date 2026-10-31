@@ -16,7 +16,10 @@ export class UsersSeeder extends Seeder {
         emailVerified: userNumber % 3 !== 0,
         status: userNumber % 5 === 0
           ? 'disabled'
-          : 'active'
+          : 'active',
+        disabledBy: userNumber % 5 === 0
+          ? 'admin'
+          : null
       } satisfies RequiredEntityData<User>;
     });
 
@@ -37,7 +40,8 @@ export class UsersSeeder extends Seeder {
         email: 'charlie@example.com',
         name: 'Charlie Taylor',
         emailVerified: true,
-        status: 'disabled'
+        status: 'disabled',
+        disabledBy: 'admin'
       },
       ...additionalUsers
     ] satisfies RequiredEntityData<User>[];
@@ -51,7 +55,10 @@ export class UsersSeeder extends Seeder {
         User,
         {
           ...user,
-          passwordHash
+          passwordHash,
+          disabledAt: user.status === 'disabled'
+            ? new Date()
+            : null
         },
         { persist: false }
       );

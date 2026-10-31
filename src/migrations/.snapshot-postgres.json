@@ -239,6 +239,43 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "disabled_by": {
+          "name": "disabled_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "self",
+            "admin"
+          ],
+          "mappedType": "enum"
+        },
         "email": {
           "name": "email",
           "type": "varchar(255)",
@@ -406,6 +443,12 @@
       ],
       "checks": [
         {
+          "name": "user_disabled_by_check",
+          "expression": "\"disabled_by\" in ('self', 'admin')",
+          "definition": "check (\"disabled_by\" in ('self', 'admin'))",
+          "columnName": "disabled_by"
+        },
+        {
           "name": "user_email_check",
           "expression": "email = lower(email)",
           "definition": "check (email = lower(email))",
@@ -422,6 +465,11 @@
           "expression": "\"status\" in ('active', 'disabled')",
           "definition": "check (\"status\" in ('active', 'disabled'))",
           "columnName": "status"
+        },
+        {
+          "name": "user_status_disabled_by_check",
+          "expression": "(status = 'active' and disabled_by is null and disabled_at is null) or (status = 'disabled' and disabled_by is not null)",
+          "definition": "check ((status = 'active' and disabled_by is null and disabled_at is null) or (status = 'disabled' and disabled_by is not null))"
         }
       ],
       "triggers": [],

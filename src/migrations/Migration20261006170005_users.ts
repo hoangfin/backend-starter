@@ -5,7 +5,7 @@ export class Migration20261006170005_users extends Migration {
 
   override up(): void | Promise<void> {
     this.addSql(
-      `create table "user" ("id" uuid not null, "email" varchar(255) not null, "email_verified" boolean not null default false, "password_hash" text null, "name" varchar(255) null, "avatar_key" text null, "status" text not null default 'active', "role" text not null default 'user', "created_at" timestamptz not null, "updated_at" timestamptz not null, primary key ("id"));`,
+      `create table "user" ("id" uuid not null, "email" varchar(255) not null, "email_verified" boolean not null default false, "password_hash" text null, "name" varchar(255) null, "avatar_key" text null, "status" text not null default 'active', "disabled_by" text null, "disabled_at" timestamptz null, "role" text not null default 'user', "created_at" timestamptz not null, "updated_at" timestamptz not null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "user" add constraint "user_email_unique" unique ("email");`,
@@ -15,6 +15,13 @@ export class Migration20261006170005_users extends Migration {
     );
     this.addSql(
       `alter table "user" add constraint "user_status_check" check ("status" in ('active', 'disabled'));`,
+    );
+
+    this.addSql(
+      `alter table "user" add constraint "user_disabled_by_check" check ("disabled_by" in ('self', 'admin'));`,
+    );
+    this.addSql(
+      `alter table "user" add constraint "user_status_disabled_by_check" check ((status = 'active' and disabled_by is null and disabled_at is null) or (status = 'disabled' and disabled_by is not null));`,
     );
 
     this.addSql(

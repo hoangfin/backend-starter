@@ -100,6 +100,8 @@ describe('UsersRepository', () => {
       name: user.name,
       avatarKey: user.avatarKey,
       status: user.status,
+      disabledBy: user.disabledBy,
+      disabledAt: user.disabledAt,
       role: user.role,
       createdAt: user.createdAt
     };
@@ -259,7 +261,14 @@ describe('UsersRepository', () => {
     await em.nativeUpdate(UserEntity, { id: user.id }, { role: 'admin' });
     await expect(usersRepository.isAdministrator(user.id)).resolves.toBe(true);
 
-    await em.nativeUpdate(UserEntity, { id: user.id }, { status: 'disabled' });
+    await em.nativeUpdate(
+      UserEntity,
+      { id: user.id },
+      {
+        status: 'disabled',
+        disabledBy: 'admin'
+      }
+    );
     await expect(usersRepository.isAdministrator(user.id)).resolves.toBe(false);
     await expect(usersRepository.isAdministrator(randomUUID())).resolves.toBe(false);
   });
@@ -291,6 +300,7 @@ describe('UsersRepository', () => {
       email: '  ADMIN@EXAMPLE.COM  ',
       role: 'admin',
       status: 'disabled',
+      disabledBy: 'admin',
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-02T00:00:00Z')
     } satisfies RequiredEntityData<UserEntity>;

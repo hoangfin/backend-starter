@@ -1,4 +1,5 @@
 import {
+  Check,
   Entity,
   Enum,
   PrimaryKey,
@@ -6,11 +7,13 @@ import {
 } from '@mikro-orm/decorators/legacy';
 
 import {
+  type UserDisabledBy,
   type UserRole,
   type UserStatus
 } from '../users.interface.js';
 
 import {
+  userDisabledByValues,
   userRoles,
   userStatuses
 } from '../users.constants.js';
@@ -19,6 +22,10 @@ import { randomUUID } from 'node:crypto';
 import { type Opt } from '@mikro-orm/core';
 
 @Entity()
+@Check({
+  name: 'user_status_disabled_by_check',
+  expression: `(status = 'active' and disabled_by is null and disabled_at is null) or (status = 'disabled' and disabled_by is not null)`
+})
 export class User {
   @PrimaryKey({ type: 'uuid' })
   id: Opt<string> = randomUUID();
@@ -40,6 +47,15 @@ export class User {
 
   @Enum({ items: [...userStatuses] })
   status: Opt<UserStatus> = 'active';
+
+  @Enum({
+    items: [...userDisabledByValues],
+    nullable: true
+  })
+  disabledBy: UserDisabledBy | null = null;
+
+  @Property({ type: 'datetime', nullable: true })
+  disabledAt: Date | null = null;
 
   @Enum({ items: [...userRoles] })
   role: Opt<UserRole> = 'user';

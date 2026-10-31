@@ -1,4 +1,5 @@
 import {
+  type userDisabledByValues,
   type userRoles,
   type userStatuses
 } from './users.constants.js';
@@ -7,6 +8,7 @@ import { type PagePaginationOptions } from '../../common/interfaces/pagination.i
 
 export type UserStatus = (typeof userStatuses)[number];
 export type UserRole = (typeof userRoles)[number];
+export type UserDisabledBy = (typeof userDisabledByValues)[number];
 
 export interface User {
   id: string;

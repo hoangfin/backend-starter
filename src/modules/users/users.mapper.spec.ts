@@ -9,7 +9,7 @@ import { User as UserEntity } from './entities/user.entity.js';
 import { type User } from './users.interface.js';
 
 describe('toUser', () => {
-  it('maps an entity to a public result without its key, role, password hash or timestamps', () => {
+  it('maps an entity to a public result without its key, role, password hash or internal timestamps', () => {
     const entity = Object.assign(new UserEntity(), {
       email: 'ada@example.com',
       name: 'Ada',
@@ -27,6 +27,28 @@ describe('toUser', () => {
       status: 'active'
     });
   });
+
+  it('keeps disabling authority and timestamp out of application results', () => {
+    const disabledAt = new Date('2026-10-30T10:15:00.000Z');
+
+    const entity = Object.assign(new UserEntity(), {
+      email: 'ada@example.com',
+      status: 'disabled',
+      disabledBy: 'self',
+      disabledAt
+    });
+
+    const user = toUser(entity, null);
+
+    expect(user).toStrictEqual({
+      id: entity.id,
+      email: entity.email,
+      emailVerified: false,
+      name: null,
+      avatarUrl: null,
+      status: 'disabled'
+    });
+  });
 });
 
 describe('toUserResponse', () => {
@@ -42,6 +64,9 @@ describe('toUserResponse', () => {
   it('maps every response field and no others', () => {
     const user = {
       ...ada,
+      status: 'disabled' as const,
+      disabledBy: 'self',
+      disabledAt: new Date('2026-10-30T10:15:00.000Z'),
       avatarKey: 'public/avatars/ada/avatar.webp',
       passwordHash: 'secret'
     };
@@ -54,7 +79,7 @@ describe('toUserResponse', () => {
       emailVerified: true,
       name: 'Ada',
       avatarUrl: null,
-      status: 'active'
+      status: 'disabled'
     });
   });
 
