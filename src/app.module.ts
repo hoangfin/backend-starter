@@ -16,6 +16,7 @@ import { AppService } from './app.service.js';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import mikroOrmConfig from './mikro-orm.config.js';
 import { MessageBrokerModule } from './infrastructure/message-broker/message-broker.module.js';
 
@@ -33,7 +34,8 @@ import { MessageBrokerModule } from './infrastructure/message-broker/message-bro
       }),
     }),
     MessageBrokerModule,
-    HealthModule
+    HealthModule,
+    UsersModule
   ],
   controllers: [AppController],
   providers: [
