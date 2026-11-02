@@ -19,10 +19,13 @@ import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import mikroOrmConfig from './mikro-orm.config.js';
 import { MessageBrokerModule } from './infrastructure/message-broker/message-broker.module.js';
+import { BullModule } from '@nestjs/bullmq';
+import bullmqConfig from './config/bullmq.config.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    BullModule.forRootAsync(bullmqConfig.asProvider()),
     AuthenticationModule.forRoot(),
     AuthorizationModule.forRoot(),
     MikroOrmModule.forRootAsync({

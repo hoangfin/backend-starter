@@ -42,6 +42,7 @@ export async function setup() {
     Object.assign(process.env, s3, {
       DATABASE_URL: clientUrl,
       REDIS_URL: `redis://:test-redis-password@${redis.getHost()}:${redis.getMappedPort(6379)}/0`,
+      QUEUE_PREFIX: 'backend-starter-test',
       KAFKA_CONNECT_URL: connectUrl,
       TEST_KAFKA_CONTAINER_ID: kafka.getId(),
       TEST_KAFKA_BROKERS: kafkaBrokers,

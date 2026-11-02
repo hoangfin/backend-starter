@@ -41,6 +41,10 @@ The development stack includes a transactional outbox backed by PostgreSQL, Debe
 
 The [event contracts guide](docs/events.md) describes domain events, integration events, and their dispatch and publication guarantees.
 
+## Background jobs
+
+BullMQ and Redis connection settings are configured for feature queues. See the [BullMQ and Redis guide](docs/bullmq-and-redis.md) for setup, worker registration, and automated verification.
+
 ## Database seeding
 
 Development startup seeds sample users automatically. Run `npm run seed:run` to seed manually. Seed definitions live
