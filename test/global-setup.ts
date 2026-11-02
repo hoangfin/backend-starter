@@ -12,6 +12,7 @@ import { startPostgres } from './resources/postgres.js';
 import { startKafka } from './resources/kafka.js';
 import { startKafkaConnect } from './resources/kafka-connect.js';
 import { type TestResources } from './resources/types.js';
+import { startRedis } from './resources/redis.js';
 
 export async function setup() {
   const network = await new Network().start();
@@ -24,6 +25,7 @@ export async function setup() {
 
   try {
     const postgres = await startPostgres(resources);
+    const redis = await startRedis(resources);
     const clientUrl = postgres.getConnectionUri();
     const seaweedfs = await startStorage(resources);
     const { kafka, kafkaBrokers } = await startKafka(resources);
@@ -39,6 +41,7 @@ export async function setup() {
 
     Object.assign(process.env, s3, {
       DATABASE_URL: clientUrl,
+      REDIS_URL: `redis://:test-redis-password@${redis.getHost()}:${redis.getMappedPort(6379)}/0`,
       KAFKA_CONNECT_URL: connectUrl,
       TEST_KAFKA_CONTAINER_ID: kafka.getId(),
       TEST_KAFKA_BROKERS: kafkaBrokers,
