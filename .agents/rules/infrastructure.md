@@ -18,41 +18,58 @@ src/infrastructure/
     entities/                         # use when the area has multiple entity files
       *.entity.ts
     <area>.module.ts
-    <area>.exception.ts               # the area's exceptions
-    <area>.config.ts                  # shared settings, provider selection and registration
+    <area>.exception.ts               # preferred: area's public exceptions in one file
+    exceptions/                       # split into separate files when the single file grows too large
+      *.exception.ts
     <area>.service.ts                 # provider-neutral API that modules inject
     <area>.adapter.ts                 # abstract class every provider adapter implements
-    <area>.interface.ts               # types the service takes and returns
+    <area>.interface.ts               # public contracts and shared client options
     <area>-<concept>.ts               # value object for one of the area's concepts, private
     *.spec.ts                         # unit tests for area-level source files
     <provider>/                       # one folder per provider (section 4)
       <provider>-<area>.config.ts     # provider settings and validation, when needed
       <provider>-<area>.adapter.ts    # provider-specific implementation
-      <provider>-<area>.client.ts     # creates the SDK client and provides it under its own token
+      <provider>-<area>.client.ts     # injectable client wrapper or raw SDK factory provider
+      <provider>-<area>.constants.ts  # provider-owned fixed values, when needed
       *.spec.ts                       # unit tests for provider source files
 ```
 
 For area-owned entities, prefer `<area>.entity.ts` at the area root when there is a single entity file. When the area has multiple entity files, place them in `entities/` with descriptive `*.entity.ts` names.
 
-Which files an area has depends on its kind (section 3). A service area has the root service, adapter and interface files. A provider client file is needed when the SDK exposes a client object; provider config files are needed when the provider has settings. Add `<area>-<concept>.ts` only when a concept has rules of its own (validation, normalization): such a value object has a private constructor and a static `parse()`, so an invalid value can't exist. A shared-contract implementation area has no `<area>.service.ts`, `<area>.adapter.ts` or `<area>.interface.ts`: its adapters implement the `common/` contract instead. A configured third-party module has `<area>.module.ts`, `<area>.config.ts` and provider-specific config factories as needed; it does not need a custom service or adapter hierarchy.
+Prefer one root `<area>.exception.ts` for the area's transport-neutral exceptions, including multiple related exception classes. When that file grows too large to navigate or maintain comfortably, split it into `exceptions/`, with one class per descriptive `<name>.exception.ts` file. Both the root exception file and the split exception files are public for callers that need to catch the area's exceptions.
 
-The area config owns shared settings and provider selection. Each provider owns its environment settings, defaults and validation in `<provider>/<provider>-<area>.config.ts`, with tests beside it. Provider config factories return typed settings or native framework transport options; the area's `registerAs('<area>', …)` factory invokes only the selected provider's factory and composes the registered configuration. Keep a simple mapping from validated settings to transport options in the provider config factory rather than creating a separate options file. Provider helpers need no separate Nest namespace. Loading an area must not validate or require settings for an inactive provider. Config files remain private to the area except for native transport bootstrap access described in section 3.
+Which files an area has depends on its kind (section 3). A service area has the root service, adapter and interface files. A provider client file is needed when the SDK exposes a client object; provider config files are needed when the provider has settings. Add `<area>-<concept>.ts` only when a concept has rules of its own (validation, normalization): such a value object has a private constructor and a static `parse()`, so an invalid value can't exist. A shared-contract implementation area has no `<area>.service.ts`, `<area>.adapter.ts` or `<area>.interface.ts`: its adapters implement the `common/` contract instead. A configured third-party module has `<area>.module.ts` and config files as needed; it does not need a custom service or adapter hierarchy.
+
+Place provider-owned named constants, such as error identifiers and protocol mappings, in `<provider>/<provider>-<area>.constants.ts`, even when only one provider file uses them. Keep this file private to the area and limited to fixed values. Configuration loading/validation, dependency-injection provider declarations and runtime-derived local variables stay in their owning files.
+
+Each provider owns its environment settings, defaults and validation in `<provider>/<provider>-<area>.config.ts`, with tests beside it. For provider-backed service areas, register the provider's `registerAs()` namespace once through `ConfigModule.forFeature()` in the owning area module and inject its `.KEY` within that module. Do not create `<area>.config.ts` to hold, select or compose provider configuration. The area module selects the provider and registers its config, client and adapter together, as in the mail area. Fields shared by provider option variants still belong to the selected provider's validated configuration; a shared type does not require a separate configuration namespace.
+
+A root `<area>.config.ts` is reserved for settings independent of provider configuration, such as outbox payload limits, or the native transport bootstrap entry point described in section 3. For that native transport exception, the area's `registerAs('<area>', …)` factory invokes the selected provider's plain factory; do not also register that provider factory under a separate namespace. Keep a simple mapping from validated settings to native transport options in the provider config factory rather than creating a separate options file.
+
+Loading an area must not validate or require settings for an inactive provider. Config files remain private to the area except for native transport bootstrap access described in section 3.
+
+### Shared options contracts
+
+- For a service area's application-owned configuration, define `<Area>Options` in `<area>.interface.ts` as a union of all supported provider variants, following Nest's `MicroserviceOptions` pattern. With one supported provider, alias that single variant, such as `type MailOptions = ResendMailOptions`; extend the union when another provider is implemented.
+- Define each `<Provider><Area>Options` variant in the same area interface file, with a literal `provider` discriminator and provider-specific client settings under `options`. Common fields may live in `Base<Area>Options`. Do not force one provider's credentials or settings onto every variant, add unsupported variants, or duplicate these contracts inside provider folders.
+- Provider config factories validate their environment settings and return their concrete variant. Use the aggregate `<Area>Options` type where multiple variants are accepted; provider-specific clients consume their concrete variant, directly or through `ConfigType<typeof providerConfig>`. The union does not require a root config factory.
+- Configured third-party modules and native transports retain their library's options contracts, such as `KafkaOptions`; do not add an area interface file or duplicate a native contract solely to follow this naming convention.
 
 ## 3. Public surface
 
 Each area is one of three kinds:
 
-- Service area: wraps an external service or library behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
-- Shared-contract implementation area: implements a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts` and `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
+- Service area: wraps an external service or library behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `<area>.exception.ts` or files under `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
+- Shared-contract implementation area: implements a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts`, `<area>.exception.ts` and files under `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
 - Configured third-party module: configures a third-party Nest module through its `forRootAsync()` or supplies the framework's native transport options, and adds no API of its own. If the configured module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. If the configured module is not global, the area's module re-exports it, and the modules that use it import the area's module. For native transports, provider config factories return the transport options. `configure-app.ts` may import the area's root `<area>.config.ts` to resolve its registered options with `app.get<ConfigType<typeof areaConfig>>(areaConfig.KEY)`. Only the area's module registers the factory; bootstrap does not call it or import provider config files. Nest retains ownership of the transport lifecycle.
 
 ## 4. Provider adapters
 
 - The provider subfolder's files, the adapter and its client, follow `adapters.md`.
 - In a service area, `<area>.adapter.ts` declares the contract every provider adapter implements, as an abstract class `<Area>Adapter` that holds only abstract method signatures, with no fields or method bodies. Being a class, it exists at runtime, so it is both the type and the injection token.
-- The service injects `<Area>Adapter`, never a provider's adapter class, and adds nothing provider-specific itself. `<area>.module.ts` binds the contract to one provider (`{ provide: <Area>Adapter, useClass: <Provider><Area>Adapter }`), so switching provider changes only that line.
+- The service injects `<Area>Adapter`, never a provider's adapter class, and adds nothing provider-specific itself. `<area>.module.ts` binds the contract to one provider (`{ provide: <Area>Adapter, useClass: <Provider><Area>Adapter }`) and registers that provider's config and client, so switching providers stays within the module's wiring.
 - In a shared-contract implementation area there is no service: the adapter implements the `common/` contract and is bound to its token (section 3).
-- `<area>.module.ts` registers the client provider and releases the client in its `onApplicationShutdown()`: the module that registers a provider owns it. It types the client only by the method it calls to release it, so the module never imports the SDK.
+- `<area>.module.ts` registers an application-owned injectable client class directly, or registers a factory provider for a raw SDK instance or asynchronous initialization (`adapters.md`). The module owns client resources and releases them in `onApplicationShutdown()` when cleanup is required. For cleanup injection, type the client only by the method called; the module never imports the SDK. Do not add a no-op shutdown hook for clients without owned resources to release.
 
 ## 5. Dependencies
 
@@ -67,4 +84,4 @@ Each area is one of three kinds:
 - Test the area against a local emulator or container of the provider when one exists, otherwise against a local server that speaks the provider's protocol (`adapters.md`), never the provider's hosted sandbox or the real provider without asking, in `test/<area>.e2e-spec.ts`. The test builds a testing module from `<area>.module.ts` and calls the service, or for a shared-contract implementation area the bound token, so it stays on the public surface (`project-structure.md` section 9) while still exercising the adapter.
 - Start emulators and local servers used by area e2e tests in `test/global-setup.ts`, and stop them in its teardown. These tests run only through the e2e configuration. Adapter failure tests may start and stop their own local protocol server in a co-located `*.spec.ts`, with cleanup in test hooks.
 - Failures the emulator can't produce are tested at the adapter (`adapters.md`).
-- Test shared settings and provider selection in `<area>.config.spec.ts`. Test each provider's settings and validation in `<provider>/<provider>-<area>.config.spec.ts`: valid values parse, and each invalid value throws. Verify that rejecting an unsupported provider does not load another provider's settings.
+- Test each provider's settings and validation in `<provider>/<provider>-<area>.config.spec.ts`: valid values parse, and each invalid value throws. Test provider selection and registration through the area's module; when selection is configurable, verify that rejecting an unsupported provider does not load another provider's settings. Test independent area settings or native transport composition in `<area>.config.spec.ts` only for the root-config exceptions in section 2.
