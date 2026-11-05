@@ -1,13 +1,13 @@
 import 'reflect-metadata';
 
 import {
-  ConfigModule,
-  type ConfigType
-} from '@nestjs/config';
+  type MicroserviceOptions,
+  Transport
+} from '@nestjs/microservices';
 
-import { Transport } from '@nestjs/microservices';
+import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import messagingConfig from './messaging.config.js';
+import { MESSAGING_OPTIONS } from './messaging.constants.js';
 import { MessagingModule } from './messaging.module.js';
 
 async function createMessagingModule() {
@@ -18,7 +18,7 @@ async function createMessagingModule() {
     .compile();
 }
 
-describe('messagingConfig', () => {
+describe('MessagingModule', () => {
   beforeEach(() => {
     vi.stubEnv('KAFKA_BROKERS', 'localhost:19092');
     vi.stubEnv('KAFKA_CLIENT_ID', 'messaging-test');
@@ -33,7 +33,7 @@ describe('messagingConfig', () => {
     const moduleRef = await createMessagingModule();
 
     try {
-      const options = moduleRef.get<ConfigType<typeof messagingConfig>>(messagingConfig.KEY);
+      const options = moduleRef.get<MicroserviceOptions>(MESSAGING_OPTIONS);
 
       expect(options).toEqual({
         transport: Transport.KAFKA,

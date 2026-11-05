@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Transport } from '@nestjs/microservices';
-import loadKafkaMessagingConfig from './kafka-messaging.config.js';
+import kafkaMessagingConfig from './kafka-messaging.config.js';
 
 interface UnsupportedBrokerCase {
   params: string;
@@ -13,7 +13,7 @@ interface InvalidEnvironmentCase {
   };
 }
 
-describe('loadKafkaMessagingConfig', () => {
+describe('kafkaMessagingConfig', () => {
   beforeEach(() => {
     vi.stubEnv('KAFKA_BROKERS', ' localhost:9092, kafka:29092 ');
     vi.stubEnv('KAFKA_CLIENT_ID', 'backend-test');
@@ -25,7 +25,7 @@ describe('loadKafkaMessagingConfig', () => {
   });
 
   it('loads Kafka settings and trims bootstrap addresses', () => {
-    expect(loadKafkaMessagingConfig()).toEqual({
+    expect(kafkaMessagingConfig()).toEqual({
       transport: Transport.KAFKA,
       options: {
         client: {
@@ -44,7 +44,7 @@ describe('loadKafkaMessagingConfig', () => {
     delete process.env.KAFKA_CLIENT_ID;
     delete process.env.KAFKA_GROUP_ID;
 
-    expect(loadKafkaMessagingConfig()).toEqual({
+    expect(kafkaMessagingConfig()).toEqual({
       transport: Transport.KAFKA,
       options: {
         client: {
@@ -67,7 +67,7 @@ describe('loadKafkaMessagingConfig', () => {
   it.each(unsupportedBrokerCases)('rejects unsupported IPv6 bootstrap addresses: $params', (input) => {
     vi.stubEnv('KAFKA_BROKERS', input.params);
 
-    expect(() => loadKafkaMessagingConfig()).toThrow(/KAFKA_BROKERS/);
+    expect(() => kafkaMessagingConfig()).toThrow(/KAFKA_BROKERS/);
   });
 
   const cases: Array<InvalidEnvironmentCase> = [
@@ -124,6 +124,6 @@ describe('loadKafkaMessagingConfig', () => {
   it.each(cases)('rejects invalid $params.variable="$params.value" at startup', (input) => {
     vi.stubEnv(input.params.variable, input.params.value);
 
-    expect(() => loadKafkaMessagingConfig()).toThrow(input.params.variable);
+    expect(() => kafkaMessagingConfig()).toThrow(input.params.variable);
   });
 });

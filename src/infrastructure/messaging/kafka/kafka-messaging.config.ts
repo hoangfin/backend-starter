@@ -18,6 +18,8 @@ import {
   Transport
 } from '@nestjs/microservices';
 
+import { registerAs } from '@nestjs/config';
+
 class KafkaMessagingEnvironment {
   @Transform(({ value }) => value
     .split(',')
@@ -51,7 +53,7 @@ class KafkaMessagingEnvironment {
   KAFKA_GROUP_ID = 'backend-starter';
 }
 
-export default function loadKafkaMessagingConfig(): KafkaOptions {
+export default registerAs('kafka', (): KafkaOptions => {
   const env = plainToInstance(KafkaMessagingEnvironment, process.env);
 
   const errors = validateSync(env);
@@ -74,4 +76,4 @@ export default function loadKafkaMessagingConfig(): KafkaOptions {
       consumer: { groupId: env.KAFKA_GROUP_ID }
     }
   };
-}
+});
