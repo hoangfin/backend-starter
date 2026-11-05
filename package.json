@@ -22,6 +22,7 @@
     "test:cov": "npm run build && vitest run --coverage",
     "test:debug": "npm run build && vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "npm run build && vitest run --config ./vitest.config.e2e.ts",
+    "test:mail:live": "npm run build && vitest run --config ./vitest.config.live.ts test/live/mail.live-spec.ts",
     "mikro-orm": "npm run build && node --env-file-if-exists=.env ./node_modules/@mikro-orm/cli/cli.js",
     "migration:create": "npm run mikro-orm -- migration:create --path ./src/migrations",
     "migration:up": "npm run mikro-orm -- migration:up",
@@ -55,6 +56,7 @@
     "ioredis": "^6.0.0",
     "kafkajs": "^2.2.4",
     "reflect-metadata": "^0.2.2",
+    "resend": "^6.37.0",
     "rxjs": "^7.8.1",
     "sharp": "^0.35.5"
   },
