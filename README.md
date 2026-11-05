@@ -66,6 +66,8 @@ $ npm run start:prod
 Swagger UI is available at `/api/docs`, and the OpenAPI JSON document at `/api/docs-json`. Both use the same host and
 port as the app. The documented API routes include the `/api/v1` prefix.
 
+Mail delivery uses Resend; see [mail setup](docs/mail.md) for API keys, sender verification, retries, and manually run live tests.
+
 ## Formatting
 
 ```bash
