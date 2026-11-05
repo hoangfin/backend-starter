@@ -22,6 +22,7 @@ class OutboxEnvironment {
 
 export default registerAs('outbox', () => {
   const env = plainToInstance(OutboxEnvironment, process.env);
+
   const errors = validateSync(env);
 
   if (errors.length > 0) {

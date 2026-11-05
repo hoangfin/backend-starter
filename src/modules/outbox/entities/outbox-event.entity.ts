@@ -9,10 +9,16 @@ export class OutboxEvent {
   @PrimaryKey({ type: 'uuid' })
   id: string;
 
-  @Property({ fieldName: 'aggregatetype', length: 255 })
+  @Property({
+    fieldName: 'aggregatetype',
+    length: 255
+  })
   aggregateType: string;
 
-  @Property({ fieldName: 'aggregateid', length: 255 })
+  @Property({
+    fieldName: 'aggregateid',
+    length: 255
+  })
   aggregateId: string;
 
   @Property({ length: 255 })

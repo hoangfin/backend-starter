@@ -31,10 +31,16 @@ registered first.
 
 ## Integration publication
 
-Modules import `OutboxModule`, inject `OutboxService`, and call `publish()` with
+Modules import `OutboxModule` from `src/modules/outbox/`, inject `OutboxService`,
+and call `publish()` with
 an `IntegrationEvent` intended for other contexts or systems. `OutboxService`
 implements the shared `IntegrationEventPublisher` contract. `OutboxModule`
-exports only `OutboxService`; its adapter and provider bindings are private.
+exports only `OutboxService`; its repository, configuration and entities are private.
+The service validates events and requires an active transaction; the repository
+measures the PostgreSQL JSONB payload size and stages the event for persistence.
+Validation failures are Nest `BadRequestException`s, and failures to enqueue an
+event are `InternalServerErrorException`s with the original cause preserved.
+Errors raised by a later flush or commit belong to the caller that performs it.
 
 Call `publish()` inside the business transaction. A successful call stages the
 event; the outermost transaction must commit before the business changes and

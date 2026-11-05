@@ -8,15 +8,19 @@ import {
   type RequestListener
 } from 'node:http';
 
+import {
+  BadRequestException,
+  InternalServerErrorException
+} from '@nestjs/common';
+
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { MikroORM } from '@mikro-orm/postgresql';
 import { IntegrationEvent } from '../src/common/events/integration-event.js';
-import { OutboxModule } from '../src/infrastructure/outbox/outbox.module.js';
-import { OutboxException } from '../src/infrastructure/outbox/outbox.exception.js';
-import { OutboxService } from '../src/infrastructure/outbox/outbox.service.js';
+import { OutboxModule } from '../src/modules/outbox/outbox.module.js';
+import { OutboxService } from '../src/modules/outbox/outbox.service.js';
 import config from '../src/mikro-orm.config.js';
 
 const execFileAsync = promisify(execFile);
@@ -294,7 +298,7 @@ describe('Outbox (e2e)', () => {
   }
 
   it('rejects publication without an active transaction', async () => {
-    await expect(publisher.publish(new TestEvent())).rejects.toBeInstanceOf(OutboxException);
+    await expect(publisher.publish(new TestEvent())).rejects.toBeInstanceOf(InternalServerErrorException);
   });
 
   it('commits the business write and a snapshot of the event payload together', async () => {
@@ -371,7 +375,7 @@ describe('Outbox (e2e)', () => {
       await publisher.publish(first);
       await em.flush();
       await publisher.publish(invalid);
-    })).rejects.toBeInstanceOf(OutboxException);
+    })).rejects.toBeInstanceOf(BadRequestException);
 
     expect(await findEvent(first.id)).toEqual([]);
     expect(await findEvent(invalid.id)).toEqual([]);
@@ -754,7 +758,7 @@ describe('Outbox (e2e)', () => {
       await em.execute('insert into outbox_test_aggregate (id) values (?)', [event.aggregateId]);
       await publisher.publish(event);
     })).rejects.toMatchObject({
-      code: 'OUTBOX_PUBLICATION_FAILED',
+      status: 400,
       cause: expect.any(Error)
     });
 
@@ -770,7 +774,7 @@ describe('Outbox (e2e)', () => {
       await em.execute('insert into outbox_test_aggregate (id) values (?)', [event.aggregateId]);
       await publisher.publish(event);
     })).rejects.toMatchObject({
-      code: 'OUTBOX_PUBLICATION_FAILED',
+      status: 500,
       cause: expect.objectContaining({ code: '22P05' })
     });
 
@@ -818,7 +822,7 @@ describe('Outbox (e2e)', () => {
     });
 
     if (input.difference > 0) {
-      await expect(publication).rejects.toMatchObject({ code: 'OUTBOX_PUBLICATION_FAILED' });
+      await expect(publication).rejects.toBeInstanceOf(BadRequestException);
       expect(await findEvent(event.id)).toEqual([]);
       expect(await orm.em.execute('select id from outbox_test_aggregate where id = ?', [event.aggregateId]))
         .toEqual([]);
@@ -860,7 +864,7 @@ describe('Outbox (e2e)', () => {
       await em.execute('insert into outbox_test_aggregate (id) values (?)', [event.aggregateId]);
       await publisher.publish(event);
     })).rejects.toMatchObject({
-      code: 'OUTBOX_PUBLICATION_FAILED',
+      status: 400,
       cause: expect.objectContaining({
         message: `Event payload exceeds the configured limit of ${maxPayloadBytes} bytes.`
       })
@@ -877,7 +881,7 @@ describe('Outbox (e2e)', () => {
 
     await expect(orm.em.transactional(async () => {
       await publisher.publish(rejected);
-    })).rejects.toBeInstanceOf(OutboxException);
+    })).rejects.toBeInstanceOf(BadRequestException);
 
     expect(await findEvent(rejected.id)).toEqual([]);
 
