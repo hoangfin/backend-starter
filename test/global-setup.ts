@@ -8,8 +8,13 @@ import {
   startStorage
 } from './resources/storage.js';
 
+import {
+  startKafka,
+  startRejectingKafkaBroker
+} from './resources/kafka.js';
+
+import { type Server } from 'node:net';
 import { startPostgres } from './resources/postgres.js';
-import { startKafka } from './resources/kafka.js';
 import { startKafkaConnect } from './resources/kafka-connect.js';
 import { type TestResources } from './resources/types.js';
 import { startRedis } from './resources/redis.js';
@@ -20,7 +25,8 @@ export async function setup() {
 
   const resources: TestResources = {
     network,
-    containers
+    containers,
+    servers: []
   };
 
   try {
@@ -29,6 +35,7 @@ export async function setup() {
     const clientUrl = postgres.getConnectionUri();
     const seaweedfs = await startStorage(resources);
     const { kafka, kafkaBrokers } = await startKafka(resources);
+    const rejectingKafkaBroker = await startRejectingKafkaBroker(resources);
 
     const connect = await startKafkaConnect({
       resources,
@@ -46,6 +53,7 @@ export async function setup() {
       KAFKA_CONNECT_URL: connectUrl,
       TEST_KAFKA_CONTAINER_ID: kafka.getId(),
       TEST_KAFKA_BROKERS: kafkaBrokers,
+      TEST_REJECTING_KAFKA_BROKER: rejectingKafkaBroker,
       S3_ENDPOINT: s3Endpoint,
       S3_FORCE_PATH_STYLE: 'true',
       STORAGE_PUBLIC_BASE_URL: `${s3Endpoint}/${s3.S3_BUCKET}`,
@@ -58,9 +66,10 @@ export async function setup() {
 }
 
 async function teardown(resources: TestResources): Promise<void> {
-  const results = await Promise.allSettled(
-    resources.containers.map(async (container) => container.stop())
-  );
+  const results = await Promise.allSettled([
+    ...resources.containers.map(async (container) => container.stop()),
+    ...resources.servers.map((server) => closeServer(server))
+  ]);
 
   const errors: Array<unknown> = [];
 
@@ -93,4 +102,17 @@ async function teardownWithFailure(resources: TestResources, error: unknown): Pr
   }
 
   throw error;
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.close((error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve();
+    });
+  });
 }

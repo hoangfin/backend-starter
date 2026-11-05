@@ -18,8 +18,11 @@ import {
   Transport
 } from '@nestjs/microservices';
 
-class KafkaMessageBrokerEnvironment {
-  @Transform(({ value }) => value.split(',').map((broker: string) => broker.trim()))
+class KafkaMessagingEnvironment {
+  @Transform(({ value }) => value
+    .split(',')
+    .map((broker: string) => broker.trim())
+  )
   @IsArray()
   @ArrayNotEmpty()
   @IsUrl(
@@ -48,14 +51,15 @@ class KafkaMessageBrokerEnvironment {
   KAFKA_GROUP_ID = 'backend-starter';
 }
 
-export default function loadKafkaConfig(): KafkaOptions {
-  const env = plainToInstance(KafkaMessageBrokerEnvironment, process.env);
+export default function loadKafkaMessagingConfig(): KafkaOptions {
+  const env = plainToInstance(KafkaMessagingEnvironment, process.env);
+
   const errors = validateSync(env);
 
   if (errors.length > 0) {
     const messages = errors.flatMap((error) => Object.values(error.constraints ?? {}));
 
-    throw new Error(`Invalid Kafka message broker config:\n- ${messages.join('\n- ')}`);
+    throw new Error(`Invalid Kafka messaging config:\n- ${messages.join('\n- ')}`);
   }
 
   return {

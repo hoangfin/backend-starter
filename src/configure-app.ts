@@ -11,7 +11,7 @@ import {
 import { MikroORM } from '@mikro-orm/postgresql';
 import { type ConfigType } from '@nestjs/config';
 import { type MicroserviceOptions } from '@nestjs/microservices';
-import messageBrokerConfig from './infrastructure/message-broker/message-broker.config.js';
+import messagingConfig from './infrastructure/messaging/messaging.config.js';
 
 export async function configureApp(app: INestApplication): Promise<void> {
   app.setGlobalPrefix('api');
@@ -49,9 +49,9 @@ export async function configureApp(app: INestApplication): Promise<void> {
 
   await app.get(MikroORM).connect();
 
-  const messageBrokerOptions = app.get<ConfigType<typeof messageBrokerConfig>>(
-    messageBrokerConfig.KEY
+  const messagingOptions = app.get<ConfigType<typeof messagingConfig>>(
+    messagingConfig.KEY
   );
 
-  app.connectMicroservice<MicroserviceOptions>(messageBrokerOptions);
+  app.connectMicroservice<MicroserviceOptions>(messagingOptions);
 }

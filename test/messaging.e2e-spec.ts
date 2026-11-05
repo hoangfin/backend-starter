@@ -4,53 +4,50 @@ import {
 } from '@nestjs/common';
 
 import {
-  ConfigModule,
-  ConfigService
-} from '@nestjs/config';
-
-import {
   type Consumer,
   KafkaJSConnectionError,
   type Producer
 } from 'kafkajs';
 
-import { type MicroserviceOptions } from '@nestjs/microservices';
-import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
-import { MessageBrokerModule } from '../src/infrastructure/message-broker/message-broker.module.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
+import { MailService } from '../src/infrastructure/mail/mail.service.js';
 
-interface BrokerApplication {
+interface MessagingApplication {
   app: INestApplication;
   microservice: INestMicroservice;
 }
 
-async function createBrokerApplication(brokers: string): Promise<BrokerApplication> {
+async function createMessagingApplication(brokers: string): Promise<MessagingApplication> {
+  vi.stubEnv('MAIL_FROM', 'test@example.test');
+  vi.stubEnv('RESEND_API_KEY', 're_local_test');
+  vi.stubEnv('RESEND_BASE_URL', 'https://resend.invalid');
+  vi.stubEnv('RESEND_DEBUG', 'false');
   vi.stubEnv('KAFKA_BROKERS', brokers);
-  vi.stubEnv('KAFKA_CLIENT_ID', `message-broker-test-${randomUUID()}`);
-  vi.stubEnv('KAFKA_GROUP_ID', `message-broker-test-${randomUUID()}`);
+  vi.stubEnv('KAFKA_CLIENT_ID', `messaging-test-${randomUUID()}`);
+  vi.stubEnv('KAFKA_GROUP_ID', `messaging-test-${randomUUID()}`);
 
   const moduleRef = await Test
     .createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          isGlobal: true,
-          ignoreEnvFile: true
-        }),
-        MessageBrokerModule
-      ]
+      imports: [AppModule]
     })
+    .overrideProvider(MailService)
+    .useValue({ send: vi.fn<MailService['send']>() } satisfies Pick<MailService, 'send'>)
     .compile();
 
   const app = moduleRef.createNestApplication({ logger: false });
-  const configService = app.get(ConfigService);
-
-  const microservice = app.connectMicroservice<MicroserviceOptions>(
-    configService.getOrThrow<MicroserviceOptions>('message-broker')
-  );
 
   try {
+    await configureApp(app);
     await app.init();
+
+    const [microservice] = app.getMicroservices();
+
+    if (!microservice) {
+      throw new Error('Expected configureApp to register the messaging transport.');
+    }
 
     return {
       app,
@@ -72,13 +69,13 @@ function readTestBroker(variable: string): string {
   return broker;
 }
 
-describe('Message broker (e2e)', () => {
+describe('Messaging (e2e)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
   it('connects to Kafka and disconnects both clients when the app closes', async () => {
-    const { app, microservice } = await createBrokerApplication(readTestBroker('TEST_KAFKA_BROKERS'));
+    const { app, microservice } = await createMessagingApplication(readTestBroker('TEST_KAFKA_BROKERS'));
     const statuses: Array<string> = [];
     const disconnectedClients: Array<string> = [];
     const removeListeners: Array<() => void> = [];
@@ -116,43 +113,15 @@ describe('Message broker (e2e)', () => {
   }, 30_000);
 
   it('rejects startup when the configured Kafka broker is unavailable', async () => {
-    const rejectingBrokerServer = createServer((socket) => socket.destroy());
+    const { app } = await createMessagingApplication(readTestBroker('TEST_REJECTING_KAFKA_BROKER'));
 
     try {
-      await new Promise<void>((resolve, reject) => {
-        rejectingBrokerServer.once('error', reject);
-        rejectingBrokerServer.listen(0, '127.0.0.1', resolve);
+      await expect(app.startAllMicroservices()).rejects.toMatchObject({
+        name: 'KafkaJSNumberOfRetriesExceeded',
+        cause: expect.any(KafkaJSConnectionError)
       });
-
-      const address = rejectingBrokerServer.address();
-
-      if (address === null || typeof address === 'string') {
-        throw new Error('The rejecting broker server did not bind a TCP port.');
-      }
-
-      const { app } = await createBrokerApplication(`127.0.0.1:${address.port}`);
-
-      try {
-        await expect(app.startAllMicroservices()).rejects.toMatchObject({
-          name: 'KafkaJSNumberOfRetriesExceeded',
-          cause: expect.any(KafkaJSConnectionError)
-        });
-      } finally {
-        await app.close();
-      }
     } finally {
-      if (rejectingBrokerServer.listening) {
-        await new Promise<void>((resolve, reject) => {
-          rejectingBrokerServer.close((error) => {
-            if (error) {
-              reject(error);
-              return;
-            }
-
-            resolve();
-          });
-        });
-      }
+      await app.close();
     }
   }, 45_000);
 });

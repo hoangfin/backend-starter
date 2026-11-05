@@ -5,6 +5,7 @@ import {
   Wait
 } from 'testcontainers';
 
+import { createServer } from 'node:net';
 import { type TestResources } from './types.js';
 
 export interface KafkaResource {
@@ -69,3 +70,20 @@ export async function startKafka(resources: TestResources): Promise<KafkaResourc
   };
 }
 
+export async function startRejectingKafkaBroker(resources: TestResources): Promise<string> {
+  const server = createServer((socket) => socket.destroy());
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  resources.servers.push(server);
+  const address = server.address();
+
+  if (address === null || typeof address === 'string') {
+    throw new Error('The rejecting broker server did not bind a TCP port.');
+  }
+
+  return `127.0.0.1:${address.port}`;
+}

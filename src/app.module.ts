@@ -18,7 +18,7 @@ import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import mikroOrmConfig from './mikro-orm.config.js';
-import { MessageBrokerModule } from './infrastructure/message-broker/message-broker.module.js';
+import { MessagingModule } from './infrastructure/messaging/messaging.module.js';
 import { BullModule } from '@nestjs/bullmq';
 import bullmqConfig from './config/bullmq.config.js';
 
@@ -36,7 +36,7 @@ import bullmqConfig from './config/bullmq.config.js';
         clientUrl: config.getOrThrow<string>('DATABASE_URL'),
       }),
     }),
-    MessageBrokerModule,
+    MessagingModule,
     HealthModule,
     UsersModule
   ],
