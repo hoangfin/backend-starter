@@ -7,10 +7,13 @@ paths:
 
 ## 1. What a module is
 
-A module is a capability the app offers, business (users, billing, orders) or operational (health, metrics), not a technical layer.
-It lives in `src/modules/<name>/` and owns its code and any data and events it has.
-Code that decides what the app does with a request, message or event lives in a module: every controller and every handler.
-Code that connects the app to an external service or library, without deciding anything itself (storage, database, broker connections, outbox relays), is infrastructure (`infrastructure.md`).
+A module is a business capability (users, billing, orders) or a shared operational capability (health, metrics, outbox event persistence). It lives in `src/modules/<name>/` and owns its code, data and events. Shared modules follow the same ownership and public-surface rules as other modules; reuse alone does not determine placement.
+
+Modules may own entities and access the application database through repositories using the configured ORM. Code that decides what the app does with a request, message or event lives in a module: every controller and every handler.
+
+Connection setup and integrations with external systems, such as storage providers, mail services, message brokers and database connections, belong in `infrastructure/` (`infrastructure.md`). Application data persistence through the configured ORM belongs to the owning module.
+
+For example, outbox event persistence belongs in `modules/outbox/`: its service owns enqueueing rules and transaction requirements, and its repository handles database access. Use the normal service/repository layout rather than a provider adapter solely because it persists to PostgreSQL. External broker connections and relay integrations remain infrastructure.
 
 ## 2. Module layout
 
@@ -70,7 +73,7 @@ Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Reposi
 
 Borderline cases default to durable publication.
 
-The event contracts live in `common/events/`; their guarantees are described in [Event contracts](../../docs/events.md). Before implementing a feature that dispatches, publishes or consumes events, verify that the required implementations exist and are wired. Local dispatch uses `DomainEventDispatcher`; durable publication uses `OutboxService` from `OutboxModule`, and durable consumption needs broker consumer wiring. Establish missing infrastructure as separate work. Features that do not use events need none of these prerequisites, and local dispatch does not require outbox/Kafka infrastructure.
+The event contracts live in `common/events/`; their guarantees are described in [Event contracts](../../docs/events.md). Before implementing a feature that dispatches, publishes or consumes events, verify that the required implementations exist and are wired. Local dispatch uses `DomainEventDispatcher`; durable publication uses `OutboxService` from `OutboxModule`, and durable consumption needs broker consumer wiring. Establish missing event-delivery components as separate work. Features that do not use events need none of these prerequisites, and local dispatch does not require the outbox module or a Kafka integration.
 
 ## 6. `<name>.events.ts` rules
 
@@ -80,7 +83,7 @@ The event contracts live in `common/events/`; their guarantees are described in 
 - Payloads carry IDs and the minimal business data needed, never entities, EntityManagers or other modules' types.
 - Within an existing integration event version, additions must be compatible with both stored payloads and existing consumers. New fields must be optional or have compatible defaults applied at runtime when older payloads are read; a TypeScript declaration alone supplies no default. Confirm existing consumers accept the additions.
 - Incompatible integration payload changes, including new required fields without compatible runtime defaults, renames, removals or changed field meanings, require a new event version and explicit handling for older payloads.
-- Dispatch domain events through `DomainEventDispatcher` and publish integration events through `OutboxService`, never via the emitter, outbox adapter or Kafka client directly. `OutboxModule` exports only `OutboxService`; the shared `IntegrationEventPublisher` contract is not an injection token provided by the module.
+- Dispatch domain events through `DomainEventDispatcher` and publish integration events through `OutboxService`, never via the emitter, outbox repository or Kafka client directly. `OutboxModule` exports only `OutboxService`; the shared `IntegrationEventPublisher` contract is not an injection token provided by the module.
 - Map selected domain events to separate integration contracts with the data intended for other contexts or systems. Do not forward every internal event or add delivery flags to choose its path.
 - Preserve an event's ID and occurrence time when retrying dispatch or publication of the same event.
 

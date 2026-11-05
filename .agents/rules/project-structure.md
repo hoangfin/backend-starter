@@ -29,12 +29,13 @@ src/
       integration-event-publisher.ts # port for durable publication
     http/
       decorators/ filters/ guards/ interceptors/ middleware/ pipes/
-  infrastructure/         # technical integration areas (see infrastructure.md)
+  infrastructure/         # external integrations and connection setup (infrastructure.md)
   modules/                # business and operational modules (see modules.md)
 test/                     # e2e tests
 ```
 
-- Business and operational code goes in `modules/` (`modules.md` section 1). Do not create other top-level folders under `src/` without asking for permission.
+- Business and shared operational capabilities, including their entities and database repositories, go in `modules/` (`modules.md` section 1). Do not create other top-level folders under `src/` without asking for permission.
+- Application data persistence through the configured ORM belongs to the owning module. External system integrations and database connection setup belong in `infrastructure/`. Being shared or accessing a database does not determine placement.
 - Put a new file in the folder whose purpose matches it (section 10). Outside `common/utils/`, do not create generic `utils/`, `helpers/` or `misc/` folders.
 
 ## 2. Every Nest module
@@ -88,7 +89,7 @@ Forbidden:
 ### common/events/
 - The event contracts: `DomainEvent` and `DomainEventDispatcher` for local dispatch, and the independent `IntegrationEvent` and `IntegrationEventPublisher` for durable publication. See [Event contracts](../../docs/events.md) for their guarantees and `modules.md` for module usage.
 - Types and abstractions only. No business logic, no database, no Kafka, no Nest providers with real behavior.
-- Implementations live in an infrastructure area.
+- Implementations live in the owning module or external integration area according to their responsibility (`modules.md` section 1 and `infrastructure.md` section 1). The outbox publisher implementation belongs to the shared outbox module.
 
 ### common/exceptions/
 - `app.exception.ts` holds the abstract `AppException` that custom, transport-neutral application exceptions extend. It extends `Error`, declares an abstract `code`, and sets `name` to the subclass's name. Nest's built-in HTTP exceptions belong to their own hierarchy.
@@ -107,7 +108,7 @@ Forbidden:
 
 ### What must not go in common/
 - Business logic, entities, repositories, or anything that knows about one module.
-- External integration implementations and implementations of designated infrastructure ports, such as `DomainEventDispatcher` and `IntegrationEventPublisher` (those go in `infrastructure/`).
+- Implementations of event contracts and external integrations. Put them in the owning module or infrastructure area according to responsibility; defining a contract in `common/` does not require its implementation to live in `infrastructure/`.
 - Code added only because "several modules use it". Shared use alone is not a reason.
 
 ## 7. config/
@@ -118,7 +119,7 @@ Forbidden:
 
 ## 8. migrations/
 
-- MikroORM uses one migrations folder (`pathTs` in `mikro-orm.config.ts`). All migrations live here, including infrastructure tables such as an outbox.
+- MikroORM uses one migrations folder (`pathTs` in `mikro-orm.config.ts`). All migrations live here, including tables owned by shared modules such as the outbox and any integration-specific tables.
 - Name or describe each migration so its owner is clear (module or area name).
 - Entity files end in `.entity.ts`, wherever they live. The discovery glob `src/**/*.entity.ts` finds them; a file without the suffix is silently skipped.
 
@@ -133,10 +134,10 @@ Forbidden:
 
 | It is...                                                              | Put it in                         |
 |-----------------------------------------------------------------------|-----------------------------------|
-| Business logic, entity, DTO, controller of a capability               | `modules/<name>/`                 |
+| Business or shared operational capability, entity, repository, DTO, controller | `modules/<name>/`                 |
 | An event a capability announces                                       | `modules/<name>/<name>.events.ts` |
 | A handler reacting to another module's event                          | `modules/<consumer>/handlers/`    |
-| An integration with an external service or library (S3, mailer)       | `infrastructure/<area>/`          |
+| External system integration or connection setup (S3, mailer, database) | `infrastructure/<area>/`          |
 | Settings only one module or area reads                                | `<its folder>/<name>.config.ts`   |
 | Settings specific to an infrastructure provider                       | `infrastructure/<area>/<provider>/<provider>-<area>.config.ts` |
 | App-wide settings                                                     | `config/`                         |

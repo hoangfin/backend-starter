@@ -7,7 +7,9 @@ paths:
 
 ## 1. What infrastructure is
 
-An infrastructure area is a technical integration (storage, database, messaging, mailer, ...etc), not a business capability. It lives in `src/infrastructure/<area>/`.
+An infrastructure area owns connection setup or integration with an external system, such as storage providers, mail services, message brokers or database connections. It lives in `src/infrastructure/<area>/`.
+
+Application data persistence through the configured ORM belongs to the owning module, including shared operational capabilities such as outbox event persistence. Accessing a database, implementing a shared contract or being reused by several modules does not by itself make a component infrastructure. Choose its location by responsibility (`modules.md` section 1).
 
 ## 2. Layout
 
@@ -44,7 +46,7 @@ Place provider-owned named constants, such as error identifiers and protocol map
 
 Each provider owns its environment settings, defaults and validation in `<provider>/<provider>-<area>.config.ts`, with tests beside it. For provider-backed service areas, register the provider's `registerAs()` namespace once through `ConfigModule.forFeature()` in the owning area module and inject its `.KEY` within that module. Do not create `<area>.config.ts` to hold, select or compose provider configuration. The area module selects the provider and registers its config, client and adapter together, as in the mail area. Fields shared by provider option variants still belong to the selected provider's validated configuration; a shared type does not require a separate configuration namespace.
 
-A root `<area>.config.ts` is reserved for settings independent of provider configuration, such as outbox payload limits, or the native transport bootstrap entry point described in section 3. For that native transport exception, the area's `registerAs('<area>', …)` factory invokes the selected provider's plain factory; do not also register that provider factory under a separate namespace. Keep a simple mapping from validated settings to native transport options in the provider config factory rather than creating a separate options file.
+A root `<area>.config.ts` is reserved for settings independent of provider configuration or the native transport bootstrap entry point described in section 3. For that native transport exception, the area's `registerAs('<area>', …)` factory invokes the selected provider's plain factory; do not also register that provider factory under a separate namespace. Keep a simple mapping from validated settings to native transport options in the provider config factory rather than creating a separate options file.
 
 Loading an area must not validate or require settings for an inactive provider. Config files remain private to the area except for native transport bootstrap access described in section 3.
 
@@ -59,8 +61,8 @@ Loading an area must not validate or require settings for an inactive provider. 
 
 Each area is one of three kinds:
 
-- Service area: wraps an external service or library behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `<area>.exception.ts` or files under `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
-- Shared-contract implementation area: implements a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts`, `<area>.exception.ts` and files under `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
+- Service area: wraps an external system behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `<area>.exception.ts` or files under `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
+- Shared-contract implementation area: integrates an external system through a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts`, `<area>.exception.ts` and files under `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
 - Configured third-party module: configures a third-party Nest module through its `forRootAsync()` or supplies the framework's native transport options, and adds no API of its own. If the configured module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. If the configured module is not global, the area's module re-exports it, and the modules that use it import the area's module. For native transports, provider config factories return the transport options. `configure-app.ts` may import the area's root `<area>.config.ts` to resolve its registered options with `app.get<ConfigType<typeof areaConfig>>(areaConfig.KEY)`. Only the area's module registers the factory; bootstrap does not call it or import provider config files. Nest retains ownership of the transport lifecycle.
 
 ## 4. Provider adapters
@@ -75,7 +77,7 @@ Each area is one of three kinds:
 
 - Never import from `modules/`. An area has no business logic and no knowledge of its callers.
 - An area may import `common/` and another area's public surface, never its provider subfolders.
-- An area owns no business entities. Business data lives in the module that owns it. An area may own the technical tables it needs itself.
+- Business and shared operational entities belong to their owning modules. An area may own technical tables only when they support its external integration; application persistence capabilities such as the outbox belong in `modules/`.
 - Do not mark area modules `@Global()`. A module that needs a service area or shared-contract implementation area imports the area's module, so its dependencies stay visible. The only global providers come from third-party modules that register them that way, and only `AppModule` imports those areas.
 
 ## 6. Testing
