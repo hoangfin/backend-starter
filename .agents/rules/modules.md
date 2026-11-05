@@ -51,7 +51,7 @@ Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Reposi
 - Other modules may import only `<name>.service.ts`, `<name>.events.ts`, `exceptions/`, and public application inputs, results and supporting contract types. Import those contract types through type-only imports from `<name>.interface.ts` or its split equivalents in `interfaces/`. This permission excludes persistence contracts, ORM-derived types and entity-accepting mapper inputs, even when they share a file with public types.
 - `<name>.module.ts` may be imported only by `app.module.ts` or by another module's `imports` array for Nest wiring.
 - File-import permissions do not make a provider injectable. The owning module registers a shared service in `providers` and exposes it through `exports`; the consuming module imports that owning module, directly or through a module that re-exports it. Importing both modules into `AppModule` alone does not share their providers. Do not register the service again in the consumer's `providers` ([Shared modules](https://docs.nestjs.com/modules#shared-modules)).
-- From an infrastructure area, import only `<area>.module.ts` (in the `imports` array), `<area>.service.ts`, `<area>.interface.ts` and `exceptions/`. Never its provider subfolders (`<provider>/`) or its `<area>.config.ts`.
+- From an infrastructure area, import only `<area>.module.ts` (in the `imports` array), `<area>.service.ts`, `<area>.interface.ts`, `<area>.exception.ts` and files under `exceptions/`. Never its provider subfolders (`<provider>/`) or its `<area>.config.ts`.
 
 ## 4. Data ownership
 
