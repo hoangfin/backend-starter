@@ -1,14 +1,20 @@
+import {
+  Test,
+  type TestingModule,
+} from '@nestjs/testing';
+
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { StorageException } from './../src/infrastructure/storage/exceptions/storage.exception.js';
+import { StorageException } from './../src/infrastructure/storage/storage.exception.js';
 import { StorageModule } from './../src/infrastructure/storage/storage.module.js';
 import { StorageService } from './../src/infrastructure/storage/storage.service.js';
 
 async function createStorage(): Promise<TestingModule> {
-  return Test.createTestingModule({
-    imports: [ConfigModule.forRoot({ ignoreEnvFile: true }), StorageModule],
-  }).compile();
+  return Test
+    .createTestingModule({
+      imports: [ConfigModule.forRoot({ ignoreEnvFile: true }), StorageModule],
+    })
+    .compile();
 }
 
 function publicKey(name: string): string {

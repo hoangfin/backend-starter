@@ -1,10 +1,23 @@
 import 'reflect-metadata';
-import { createServer, type Server } from 'node:http';
+
+import {
+  createServer,
+  type Server,
+} from 'node:http';
+
+import {
+  Test,
+  type TestingModule,
+} from '@nestjs/testing';
+
+import {
+  S3_STORAGE_CLIENT,
+  s3StorageClientProvider,
+} from './s3-storage.client.js';
+
 import { type S3Client } from '@aws-sdk/client-s3';
-import { Test, type TestingModule } from '@nestjs/testing';
-import storageConfig from '../storage.config.js';
+import s3StorageConfig from './s3-storage.config.js';
 import { S3StorageAdapter } from './s3-storage.adapter.js';
-import { S3_STORAGE_CLIENT, s3StorageClientProvider } from './s3-storage.client.js';
 
 function s3Error(code: string, message: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code><Message>${message}</Message></Error>`;
@@ -63,7 +76,7 @@ function close(server: Server): Promise<void> {
 }
 
 describe('S3StorageAdapter', () => {
-  let moduleRef: TestingModule | undefined;
+  let moduleRef: TestingModule | null = null;
   let adapter: S3StorageAdapter;
   let client: S3Client;
 
@@ -73,22 +86,27 @@ describe('S3StorageAdapter', () => {
 
     const endpoint = await listen(failingEndpoint);
 
-    const testingModule = await Test.createTestingModule({
-      providers: [
-        S3StorageAdapter,
-        s3StorageClientProvider,
-        {
-          provide: storageConfig.KEY,
-          useValue: {
-            endpoint,
-            region: 'us-east-1',
-            bucket: 'uploads',
-            forcePathStyle: true,
-            publicBaseUrl: `${endpoint}/uploads`,
+    const testingModule = await Test
+      .createTestingModule({
+        providers: [
+          S3StorageAdapter,
+          s3StorageClientProvider,
+          {
+            provide: s3StorageConfig.KEY,
+            useValue: {
+              provider: 's3',
+              publicBaseUrl: `${endpoint}/uploads`,
+              options: {
+                endpoint,
+                region: 'us-east-1',
+                bucket: 'uploads',
+                forcePathStyle: true,
+              },
+            },
           },
-        },
-      ],
-    }).compile();
+        ],
+      })
+      .compile();
 
     moduleRef = testingModule;
     adapter = testingModule.get(S3StorageAdapter);
@@ -169,6 +187,7 @@ describe('S3StorageAdapter', () => {
     }
 
     const { socketTimeout } = handler.httpHandlerConfigs();
+
     expect(socketTimeout).toBeGreaterThan(0);
 
     // Shortened so the SDK's attempts time out within the test's own timeout.

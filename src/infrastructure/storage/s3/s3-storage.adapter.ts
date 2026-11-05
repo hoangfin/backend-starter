@@ -1,30 +1,41 @@
-import { DeleteObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  DeleteObjectCommand,
+  PutObjectCommand,
+  type S3Client,
+} from '@aws-sdk/client-s3';
+
+import {
+  Inject,
+  Injectable,
+} from '@nestjs/common';
+
+import {
+  isThrottlingError,
+  isTransientError,
+} from '@smithy/core/retry';
+
 import { type ConfigType } from '@nestjs/config';
-import { isThrottlingError, isTransientError } from '@smithy/core/retry';
-import { StorageException } from '../exceptions/storage.exception.js';
+import { StorageException } from '../storage.exception.js';
 import { StorageAdapter } from '../storage.adapter.js';
-import storageConfig from '../storage.config.js';
+import s3StorageConfig from './s3-storage.config.js';
 import { type PutObjectInput } from '../storage.interface.js';
 import { S3_STORAGE_CLIENT } from './s3-storage.client.js';
 
 @Injectable()
 export class S3StorageAdapter implements StorageAdapter {
   constructor(
-    @Inject(storageConfig.KEY)
-    private readonly config: ConfigType<typeof storageConfig>,
+    @Inject(s3StorageConfig.KEY)
+    private readonly config: ConfigType<typeof s3StorageConfig>,
+
     @Inject(S3_STORAGE_CLIENT)
     private readonly client: S3Client,
   ) {}
 
-  async putObject({
-    key,
-    body,
-    contentType,
-    cacheControl,
-  }: Required<PutObjectInput>): Promise<void> {
+  async putObject(input: Required<PutObjectInput>): Promise<void> {
+    const { key, body, contentType, cacheControl } = input;
+
     const putObjectCommand = new PutObjectCommand({
-      Bucket: this.config.bucket,
+      Bucket: this.config.options.bucket,
       Key: key,
       Body: body,
       ContentType: contentType,
@@ -36,11 +47,15 @@ export class S3StorageAdapter implements StorageAdapter {
 
   async deleteObject(key: string): Promise<void> {
     const deleteObjectCommand = new DeleteObjectCommand({
-      Bucket: this.config.bucket,
+      Bucket: this.config.options.bucket,
       Key: key,
     });
 
     await call('Failed to delete object', () => this.client.send(deleteObjectCommand));
+  }
+
+  buildPublicUrl(urlPath: string): string {
+    return `${this.config.publicBaseUrl}/${urlPath}`;
   }
 }
 

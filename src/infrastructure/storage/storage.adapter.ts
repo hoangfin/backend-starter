@@ -4,4 +4,6 @@ export abstract class StorageAdapter {
   abstract putObject(input: Required<PutObjectInput>): Promise<void>;
 
   abstract deleteObject(key: string): Promise<void>;
+
+  abstract buildPublicUrl(urlPath: string): string;
 }

@@ -1,8 +1,12 @@
 import 'reflect-metadata';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { InvalidStorageKeyException } from './exceptions/invalid-storage-key.exception.js';
+
+import {
+  Test,
+  type TestingModule,
+} from '@nestjs/testing';
+
+import { InvalidStorageKeyException } from './storage.exception.js';
 import { StorageAdapter } from './storage.adapter.js';
-import storageConfig from './storage.config.js';
 import { StorageService } from './storage.service.js';
 
 describe('StorageService', () => {
@@ -12,19 +16,21 @@ describe('StorageService', () => {
   const adapter = {
     putObject: vi.fn<StorageAdapter['putObject']>(),
     deleteObject: vi.fn<StorageAdapter['deleteObject']>(),
+    buildPublicUrl: (urlPath: string): string => `https://cdn.example.com/uploads/${urlPath}`,
   } satisfies StorageAdapter;
 
   beforeEach(async () => {
-    moduleRef = await Test.createTestingModule({
-      providers: [
-        StorageService,
-        {
-          provide: storageConfig.KEY,
-          useValue: { publicBaseUrl: 'https://cdn.example.com/uploads' },
-        },
-        { provide: StorageAdapter, useValue: adapter },
-      ],
-    }).compile();
+    moduleRef = await Test
+      .createTestingModule({
+        providers: [
+          StorageService,
+          {
+            provide: StorageAdapter,
+            useValue: adapter,
+          },
+        ],
+      })
+      .compile();
 
     storage = moduleRef.get(StorageService);
   });

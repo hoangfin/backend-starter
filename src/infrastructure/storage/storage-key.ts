@@ -1,4 +1,4 @@
-import { InvalidStorageKeyException } from './exceptions/invalid-storage-key.exception.js';
+import { InvalidStorageKeyException } from './storage.exception.js';
 
 export class StorageKey {
   private static readonly MAX_BYTES = 1024;
@@ -51,6 +51,9 @@ export class StorageKey {
   }
 
   toUrlPath(): string {
-    return this.value.split('/').map(encodeURIComponent).join('/');
+    return this.value
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
   }
 }

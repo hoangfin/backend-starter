@@ -1,8 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type ConfigType } from '@nestjs/config';
-import { InvalidStorageKeyException } from './exceptions/invalid-storage-key.exception.js';
+import { Injectable } from '@nestjs/common';
+import { InvalidStorageKeyException } from './storage.exception.js';
 import { StorageAdapter } from './storage.adapter.js';
-import storageConfig from './storage.config.js';
 import { type PutObjectInput } from './storage.interface.js';
 import { StorageKey } from './storage-key.js';
 
@@ -10,18 +8,12 @@ const DEFAULT_CACHE_CONTROL = 'no-cache';
 
 @Injectable()
 export class StorageService {
-  constructor(
-    @Inject(storageConfig.KEY)
-    private readonly config: ConfigType<typeof storageConfig>,
-    private readonly adapter: StorageAdapter,
-  ) {}
+  constructor(private readonly storageAdapter: StorageAdapter) {}
 
-  async putObject({
-    key,
-    cacheControl = DEFAULT_CACHE_CONTROL,
-    ...object
-  }: PutObjectInput): Promise<void> {
-    await this.adapter.putObject({
+  async putObject(input: PutObjectInput): Promise<void> {
+    const { key, cacheControl = DEFAULT_CACHE_CONTROL, ...object } = input;
+
+    await this.storageAdapter.putObject({
       ...object,
       key: StorageKey.parse(key).value,
       cacheControl,
@@ -29,7 +21,7 @@ export class StorageService {
   }
 
   async deleteObject(key: string): Promise<void> {
-    await this.adapter.deleteObject(StorageKey.parse(key).value);
+    await this.storageAdapter.deleteObject(StorageKey.parse(key).value);
   }
 
   buildPublicUrl(key: string): string {
@@ -41,6 +33,6 @@ export class StorageService {
       );
     }
 
-    return `${this.config.publicBaseUrl}/${storageKey.toUrlPath()}`;
+    return this.storageAdapter.buildPublicUrl(storageKey.toUrlPath());
   }
 }
