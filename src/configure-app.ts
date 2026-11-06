@@ -11,7 +11,7 @@ import {
 import { MikroORM } from '@mikro-orm/postgresql';
 import { type ConfigType } from '@nestjs/config';
 import { type MicroserviceOptions } from '@nestjs/microservices';
-import kafkaConfig from './config/kafka.config.js';
+import kafkaConfig from './infrastructure/kafka/kafka.config.js';
 
 export async function configureApp(app: INestApplication): Promise<void> {
   configureRouting(app);

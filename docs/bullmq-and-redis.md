@@ -6,7 +6,7 @@ This project uses BullMQ's Redis backend through `@nestjs/bullmq`, with `ioredis
 
 ## Application integration
 
-[AppModule](../src/app.module.ts) registers the native `BullModule.forRootAsync()` directly. It passes the validated [BullMQ configuration](../src/config/bullmq.config.ts) using `BullModule.forRootAsync(bullmqConfig.asProvider())`. Nest's documented `.asProvider()` helper registers the `bullmq` configuration namespace and supplies its value to the options factory. There is no application wrapper module for BullMQ.
+[AppModule](../src/app.module.ts) registers the native `BullModule.forRootAsync()` directly. It passes the validated [BullMQ configuration](../src/infrastructure/bullmq/bullmq.config.ts) using `BullModule.forRootAsync(bullmqConfig.asProvider())`. Nest's documented `.asProvider()` helper registers the `bullmq` configuration namespace and supplies its value to the options factory. There is no application wrapper module for BullMQ.
 
 Feature modules register their own queues with `BullModule.registerQueue({ name: 'queue-name' })`. Producers use `@InjectQueue('queue-name')` and `Queue.add()`. Consumers extend `WorkerHost` and use `@Processor('queue-name')`. Both sides must use the same Redis database, queue prefix, and queue name.
 
@@ -56,7 +56,7 @@ Features may override these defaults. Handlers must account for repeated executi
 ## Tests
 
 ```bash
-npm test -- src/config/bullmq.config.spec.ts
+npm test -- src/infrastructure/bullmq/bullmq.config.spec.ts
 npm run test:e2e -- test/bullmq.e2e-spec.ts
 ```
 

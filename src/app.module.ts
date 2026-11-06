@@ -19,9 +19,9 @@ import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import mikroOrmConfig from './mikro-orm.config.js';
 import { OutboxModule } from './modules/outbox/outbox.module.js';
-import kafkaConfig from './config/kafka.config.js';
+import kafkaConfig from './infrastructure/kafka/kafka.config.js';
 import { BullModule } from '@nestjs/bullmq';
-import bullmqConfig from './config/bullmq.config.js';
+import bullmqConfig from './infrastructure/bullmq/bullmq.config.js';
 
 @Module({
   imports: [

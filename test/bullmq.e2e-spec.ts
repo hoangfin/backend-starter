@@ -17,7 +17,7 @@ import {
 } from '@nestjs/testing';
 
 import { randomUUID } from 'node:crypto';
-import bullmqConfig from '../src/config/bullmq.config.js';
+import bullmqConfig from '../src/infrastructure/bullmq/bullmq.config.js';
 
 const queueName = `setup-test-${randomUUID()}`;
 

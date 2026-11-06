@@ -80,6 +80,62 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "test/bullmq.e2e-spec.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/infrastructure/*/*/**",
+                  "!**/infrastructure/*/exceptions/**"
+                ],
+                "message": "An area's subfolders are private except exceptions/."
+              },
+              {
+                "group": [
+                  "**/infrastructure/*/*.config.js",
+                  "!**/infrastructure/bullmq/bullmq.config.js"
+                ],
+                "message": "Only this integration's native config entry point is public to its E2E test."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "test/kafka.e2e-spec.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/infrastructure/*/*/**",
+                  "!**/infrastructure/*/exceptions/**"
+                ],
+                "message": "An area's subfolders are private except exceptions/."
+              },
+              {
+                "group": [
+                  "**/infrastructure/*/*.config.js",
+                  "!**/infrastructure/kafka/kafka.config.js"
+                ],
+                "message": "Only this integration's native config entry point is public to its E2E test."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
