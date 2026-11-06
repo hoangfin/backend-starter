@@ -14,9 +14,22 @@ import { type MicroserviceOptions } from '@nestjs/microservices';
 import kafkaConfig from './config/kafka.config.js';
 
 export async function configureApp(app: INestApplication): Promise<void> {
-  app.setGlobalPrefix('api');
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  configureRouting(app);
+  configureSwagger(app);
+  await connectDatabase(app);
+  configureKafkaTransport(app);
+}
 
+function configureRouting(app: INestApplication): void {
+  app.setGlobalPrefix('api');
+
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: '1'
+  });
+}
+
+function configureSwagger(app: INestApplication): void {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Backend Starter API')
     .setDescription('Backend Starter REST API')
@@ -30,7 +43,13 @@ export async function configureApp(app: INestApplication): Promise<void> {
         properties: {
           statusCode: { type: 'integer' },
           message: {
-            oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+            oneOf: [
+              { type: 'string' },
+              {
+                type: 'array',
+                items: { type: 'string' }
+              }
+            ],
           },
           error: { type: 'string' },
         },
@@ -46,9 +65,15 @@ export async function configureApp(app: INestApplication): Promise<void> {
     documentFactory,
     { useGlobalPrefix: true }
   );
+}
 
-  await app.get(MikroORM).connect();
+async function connectDatabase(app: INestApplication): Promise<void> {
+  await app
+    .get(MikroORM)
+    .connect();
+}
 
+function configureKafkaTransport(app: INestApplication): void {
   const kafkaOptions = app.get<ConfigType<typeof kafkaConfig>>(kafkaConfig.KEY);
 
   app.connectMicroservice<MicroserviceOptions>(kafkaOptions);
