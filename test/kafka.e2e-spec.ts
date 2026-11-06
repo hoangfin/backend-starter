@@ -15,19 +15,19 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { MailService } from '../src/infrastructure/mail/mail.service.js';
 
-interface MessagingApplication {
+interface KafkaApplication {
   app: INestApplication;
   microservice: INestMicroservice;
 }
 
-async function createMessagingApplication(brokers: string): Promise<MessagingApplication> {
+async function createKafkaApplication(brokers: string): Promise<KafkaApplication> {
   vi.stubEnv('MAIL_FROM', 'test@example.test');
   vi.stubEnv('RESEND_API_KEY', 're_local_test');
   vi.stubEnv('RESEND_BASE_URL', 'https://resend.invalid');
   vi.stubEnv('RESEND_DEBUG', 'false');
   vi.stubEnv('KAFKA_BROKERS', brokers);
-  vi.stubEnv('KAFKA_CLIENT_ID', `messaging-test-${randomUUID()}`);
-  vi.stubEnv('KAFKA_GROUP_ID', `messaging-test-${randomUUID()}`);
+  vi.stubEnv('KAFKA_CLIENT_ID', `kafka-test-${randomUUID()}`);
+  vi.stubEnv('KAFKA_GROUP_ID', `kafka-test-${randomUUID()}`);
 
   const moduleRef = await Test
     .createTestingModule({
@@ -46,7 +46,7 @@ async function createMessagingApplication(brokers: string): Promise<MessagingApp
     const [microservice] = app.getMicroservices();
 
     if (!microservice) {
-      throw new Error('Expected configureApp to register the messaging transport.');
+      throw new Error('Expected configureApp to register the Kafka transport.');
     }
 
     return {
@@ -69,13 +69,13 @@ function readTestBroker(variable: string): string {
   return broker;
 }
 
-describe('Messaging (e2e)', () => {
+describe('Kafka transport (e2e)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
   it('connects to Kafka and disconnects both clients when the app closes', async () => {
-    const { app, microservice } = await createMessagingApplication(readTestBroker('TEST_KAFKA_BROKERS'));
+    const { app, microservice } = await createKafkaApplication(readTestBroker('TEST_KAFKA_BROKERS'));
     const statuses: Array<string> = [];
     const disconnectedClients: Array<string> = [];
     const removeListeners: Array<() => void> = [];
@@ -113,7 +113,7 @@ describe('Messaging (e2e)', () => {
   }, 30_000);
 
   it('rejects startup when the configured Kafka broker is unavailable', async () => {
-    const { app } = await createMessagingApplication(readTestBroker('TEST_REJECTING_KAFKA_BROKER'));
+    const { app } = await createKafkaApplication(readTestBroker('TEST_REJECTING_KAFKA_BROKER'));
 
     try {
       await expect(app.startAllMicroservices()).rejects.toMatchObject({

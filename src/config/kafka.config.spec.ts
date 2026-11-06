@@ -1,6 +1,12 @@
 import 'reflect-metadata';
+import {
+  ConfigModule,
+  type ConfigType
+} from '@nestjs/config';
+
 import { Transport } from '@nestjs/microservices';
-import kafkaMessagingConfig from './kafka-messaging.config.js';
+import { Test } from '@nestjs/testing';
+import kafkaConfig from './kafka.config.js';
 
 interface UnsupportedBrokerCase {
   params: string;
@@ -13,7 +19,7 @@ interface InvalidEnvironmentCase {
   };
 }
 
-describe('kafkaMessagingConfig', () => {
+describe('kafkaConfig', () => {
   beforeEach(() => {
     vi.stubEnv('KAFKA_BROKERS', ' localhost:9092, kafka:29092 ');
     vi.stubEnv('KAFKA_CLIENT_ID', 'backend-test');
@@ -25,7 +31,7 @@ describe('kafkaMessagingConfig', () => {
   });
 
   it('loads Kafka settings and trims bootstrap addresses', () => {
-    expect(kafkaMessagingConfig()).toEqual({
+    expect(kafkaConfig()).toEqual({
       transport: Transport.KAFKA,
       options: {
         client: {
@@ -44,7 +50,7 @@ describe('kafkaMessagingConfig', () => {
     delete process.env.KAFKA_CLIENT_ID;
     delete process.env.KAFKA_GROUP_ID;
 
-    expect(kafkaMessagingConfig()).toEqual({
+    expect(kafkaConfig()).toEqual({
       transport: Transport.KAFKA,
       options: {
         client: {
@@ -67,7 +73,7 @@ describe('kafkaMessagingConfig', () => {
   it.each(unsupportedBrokerCases)('rejects unsupported IPv6 bootstrap addresses: $params', (input) => {
     vi.stubEnv('KAFKA_BROKERS', input.params);
 
-    expect(() => kafkaMessagingConfig()).toThrow(/KAFKA_BROKERS/);
+    expect(() => kafkaConfig()).toThrow(/KAFKA_BROKERS/);
   });
 
   const cases: Array<InvalidEnvironmentCase> = [
@@ -124,6 +130,65 @@ describe('kafkaMessagingConfig', () => {
   it.each(cases)('rejects invalid $params.variable="$params.value" at startup', (input) => {
     vi.stubEnv(input.params.variable, input.params.value);
 
-    expect(() => kafkaMessagingConfig()).toThrow(input.params.variable);
+    expect(() => kafkaConfig()).toThrow(input.params.variable);
+  });
+});
+
+async function createKafkaConfigModule() {
+  return Test
+    .createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          ignoreEnvFile: true,
+          load: [kafkaConfig]
+        })
+      ]
+    })
+    .compile();
+}
+
+describe('Kafka config registration', () => {
+  beforeEach(() => {
+    vi.stubEnv('KAFKA_BROKERS', 'localhost:19092');
+    vi.stubEnv('KAFKA_CLIENT_ID', 'kafka-test');
+    vi.stubEnv('KAFKA_GROUP_ID', 'kafka-test');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('registers native Kafka options for bootstrap', async () => {
+    const moduleRef = await createKafkaConfigModule();
+
+    try {
+      const options = moduleRef.get<ConfigType<typeof kafkaConfig>>(kafkaConfig.KEY);
+
+      expect(options).toEqual({
+        transport: Transport.KAFKA,
+        options: {
+          client: {
+            brokers: ['localhost:19092'],
+            clientId: 'kafka-test',
+            connectionTimeout: 5_000,
+            requestTimeout: 30_000
+          },
+          consumer: { groupId: 'kafka-test' }
+        }
+      });
+    } finally {
+      await moduleRef.close();
+    }
+  });
+
+  it('rejects invalid Kafka settings while compiling the application config', async () => {
+    vi.stubEnv('KAFKA_BROKERS', 'http://localhost:19092');
+
+    const compile = async (): Promise<void> => {
+      const moduleRef = await createKafkaConfigModule();
+      await moduleRef.close();
+    };
+
+    await expect(compile()).rejects.toThrow(/KAFKA_BROKERS/);
   });
 });

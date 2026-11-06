@@ -1,1 +1,0 @@
-export const MESSAGING_OPTIONS = Symbol('MESSAGING_OPTIONS');

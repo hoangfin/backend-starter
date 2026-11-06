@@ -14,7 +14,7 @@ src/
   configure-app.ts        # app-wide setup shared by main.ts and e2e tests
   app.module.ts           # composition root
   mikro-orm.config.ts     # ORM config, loaded by the MikroORM CLI from here
-  config/                 # app-wide configuration
+  config/                 # app-wide and native transport bootstrap configuration
   migrations/             # all MikroORM migrations
   common/                 # cross-cutting concerns
     dto/
@@ -43,7 +43,7 @@ test/                     # e2e tests
 These apply to modules (`modules/`, see `modules.md`) and infrastructure areas (`infrastructure/`, see `infrastructure.md`) alike.
 
 - Each has its own kebab-case folder named after what it does, holding `<name>.module.ts`.
-- Settings it alone reads live in `<name>.config.ts` in its folder. The default export is `registerAs('<name>', …)`; the factory validates `process.env` and throws on invalid values, so a misconfigured app fails at startup. The module loads it with `ConfigModule.forFeature(<name>Config)`, and its providers inject `@Inject(<name>Config.KEY)` typed as `ConfigType<typeof <name>Config>`. Infrastructure provider settings are the exception: their private validated factories live in `<provider>/<provider>-<area>.config.ts` and are called only for the selected provider by the area's config factory (`infrastructure.md` section 2). Config files remain private except for the native transport bootstrap access described in section 4.
+- For a module under `modules/`, settings it alone reads live in `<name>.config.ts` in its folder. The default export is `registerAs('<name>', …)`; the factory validates `process.env` and throws on invalid values, so a misconfigured app fails at startup. The module loads it with `ConfigModule.forFeature(<name>Config)`, and its providers inject `@Inject(<name>Config.KEY)` typed as `ConfigType<typeof <name>Config>`. Under `infrastructure/`, only providers define config files: all settings, including shared settings, live in the selected provider's private `<provider>/<provider>-<area>.config.ts`, with tests beside it. A provider-backed area's module registers the selected provider's `registerAs()` namespace directly; it does not add a root config wrapper. No `*.config.ts` files belong at an infrastructure area root (`infrastructure.md` section 2). Module and infrastructure config files remain private; app-wide bootstrap config lives in `config/` (section 7).
 - Custom, transport-neutral exceptions live in the owning module's or area's `exceptions/` folder, one class per file, as `<name>.exception.ts` exporting `<Name>Exception`. Each extends `AppException` (section 6) and declares a stable `code`. Extend another of its own exceptions only when callers handle both the same way.
 - Exception contracts follow the service boundary (`services.md`): infrastructure services expose their area's declared transport-neutral exceptions; module services translate application exceptions into Nest's built-in HTTP exceptions. Cross-module callers of those module services receive the translated HTTP exceptions. A public `exceptions/` folder permits importing its types, but callers can catch an original application exception only at a boundary that actually exposes it. Use built-in HTTP exceptions directly without requiring an `AppException` subclass ([NestJS exceptions](https://docs.nestjs.com/exception-filters#built-in-http-exceptions)).
 - Unit tests sit next to the file they test as `*.spec.ts`.
@@ -66,7 +66,7 @@ Public surfaces are listed in `modules.md` section 3 and `infrastructure.md` sec
 Forbidden:
 - `infrastructure/` importing `modules/`
 - `common/` importing `modules/` or `infrastructure/`
-- Importing a module's or area's files outside its public surface (its entities, repositories, provider subfolders or `<name>.config.ts`), except for native transport bootstrap access in section 4
+- Importing a module's or area's files outside its public surface (its entities, repositories, provider subfolders or `<name>.config.ts`)
 
 `npm run lint` (`.oxlintrc.json`) catches import cycles, the first two, and `modules/` or `test/` importing an area's subfolders other than `exceptions/`, or its `<area>.config.ts`. It can't tell one module's files from another's, so it doesn't catch a module importing another module's private files, or an area another area's. Check those yourself.
 
@@ -74,7 +74,7 @@ Forbidden:
 
 - `main.ts` is bootstrap only: create the app, enable shutdown hooks, call `configureApp()`, listen.
 - App-wide setup (route prefix, versioning, eager connections) lives in `configureApp()` in `configure-app.ts`, never in `main.ts`, so tests that boot the app call the same function (`testing.md`).
-- For native transports only, `configure-app.ts` may import an area's root `<area>.config.ts` to resolve registered options with `app.get<ConfigType<typeof areaConfig>>(areaConfig.KEY)`. The area's module registers the factory; bootstrap must not call it or import provider config files. `.KEY` is a dependency injection token, not a configuration path for `ConfigService`.
+- Native transport bootstrap settings live directly in `src/config/`. `AppModule` registers their `registerAs()` factories once through `ConfigModule.forRoot({ load: [kafkaConfig] })`; `configure-app.ts` resolves the registered options with `app.get<ConfigType<typeof kafkaConfig>>(kafkaConfig.KEY)` and connects the transport. Bootstrap does not call config factories. `.KEY` is a dependency injection token, not a configuration path for `ConfigService`. Nest retains ownership of the transport lifecycle.
 - Process-level concerns that tests must not repeat, such as shutdown hooks and listening on a port, stay in `main.ts`.
 - No business logic and no wiring of providers in either file.
 
@@ -113,7 +113,8 @@ Forbidden:
 
 ## 7. config/
 
-- Settings read by `main.ts`, `app.module.ts` or more than one module (port, CORS). A setting only one module or area reads lives in that folder instead (section 2).
+- App-wide settings read by `main.ts`, `app.module.ts` or more than one module (port, CORS). Settings owned by one module live in its `<name>.config.ts`; infrastructure settings live in the selected provider's config file (section 2).
+- Framework-native transport settings used only by application bootstrap also live here, such as `src/config/kafka.config.ts` returning Nest's `KafkaOptions`. Keep these files directly in `config/`, with tests beside them; do not add a transport subfolder, infrastructure module or options-token alias solely to register the config.
 - Same `registerAs()` pattern as section 2. A config file may have a co-located `*.spec.ts`.
 - No business logic.
 
@@ -138,9 +139,10 @@ Forbidden:
 | An event a capability announces                                       | `modules/<name>/<name>.events.ts` |
 | A handler reacting to another module's event                          | `modules/<consumer>/handlers/`    |
 | External system integration or connection setup (S3, mailer, database) | `infrastructure/<area>/`          |
-| Settings only one module or area reads                                | `<its folder>/<name>.config.ts`   |
-| Settings specific to an infrastructure provider                       | `infrastructure/<area>/<provider>/<provider>-<area>.config.ts` |
+| Settings owned by one business or shared operational module          | `modules/<name>/<name>.config.ts` |
+| Infrastructure settings, including settings shared by providers       | `infrastructure/<area>/<provider>/<provider>-<area>.config.ts` |
 | App-wide settings                                                     | `config/`                         |
+| Native transport bootstrap settings (Kafka)                           | `config/<transport>.config.ts`   |
 | A custom, transport-neutral exception owned by a module or area       | `<its folder>/exceptions/`        |
 | The base class for custom, transport-neutral exceptions               | `common/exceptions/`              |
 | Event base classes and dispatch/publication contracts                 | `common/events/`                  |

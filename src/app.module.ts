@@ -19,13 +19,16 @@ import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import mikroOrmConfig from './mikro-orm.config.js';
 import { OutboxModule } from './modules/outbox/outbox.module.js';
-import { MessagingModule } from './infrastructure/messaging/messaging.module.js';
+import kafkaConfig from './config/kafka.config.js';
 import { BullModule } from '@nestjs/bullmq';
 import bullmqConfig from './config/bullmq.config.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [kafkaConfig]
+    }),
     BullModule.forRootAsync(bullmqConfig.asProvider()),
     AuthenticationModule.forRoot(),
     AuthorizationModule.forRoot(),
@@ -37,7 +40,6 @@ import bullmqConfig from './config/bullmq.config.js';
         clientUrl: config.getOrThrow<string>('DATABASE_URL'),
       }),
     }),
-    MessagingModule,
     OutboxModule,
     HealthModule,
     UsersModule

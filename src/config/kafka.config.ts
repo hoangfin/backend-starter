@@ -20,7 +20,7 @@ import {
 
 import { registerAs } from '@nestjs/config';
 
-class KafkaMessagingEnvironment {
+class KafkaEnvironment {
   @Transform(({ value }) => value
     .split(',')
     .map((broker: string) => broker.trim())
@@ -54,14 +54,14 @@ class KafkaMessagingEnvironment {
 }
 
 export default registerAs('kafka', (): KafkaOptions => {
-  const env = plainToInstance(KafkaMessagingEnvironment, process.env);
+  const env = plainToInstance(KafkaEnvironment, process.env);
 
   const errors = validateSync(env);
 
   if (errors.length > 0) {
     const messages = errors.flatMap((error) => Object.values(error.constraints ?? {}));
 
-    throw new Error(`Invalid Kafka messaging config:\n- ${messages.join('\n- ')}`);
+    throw new Error(`Invalid Kafka config:\n- ${messages.join('\n- ')}`);
   }
 
   return {

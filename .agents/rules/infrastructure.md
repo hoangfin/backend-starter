@@ -11,6 +11,8 @@ An infrastructure area owns connection setup or integration with an external sys
 
 Application data persistence through the configured ORM belongs to the owning module, including shared operational capabilities such as outbox event persistence. Accessing a database, implementing a shared contract or being reused by several modules does not by itself make a component infrastructure. Choose its location by responsibility (`modules.md` section 1).
 
+Framework-native transport settings used only during application bootstrap, such as Kafka options, live directly in `src/config/` (`project-structure.md` section 7). Do not create an infrastructure area solely to register these settings.
+
 ## 2. Layout
 
 ```text
@@ -20,7 +22,6 @@ src/infrastructure/
     entities/                         # use when the area has multiple entity files
       *.entity.ts
     <area>.module.ts
-    <area>.constants.ts               # native transport bootstrap token, when needed
     <area>.exception.ts               # preferred: area's public exceptions in one file
     exceptions/                       # split into separate files when the single file grows too large
       *.exception.ts
@@ -45,18 +46,16 @@ Which files an area has depends on its kind (section 3). A service area has the 
 
 Place provider-owned named constants, such as error identifiers and protocol mappings, in `<provider>/<provider>-<area>.constants.ts`, even when only one provider file uses them. Keep this file private to the area and limited to fixed values. Configuration loading/validation, dependency-injection provider declarations and runtime-derived local variables stay in their owning files.
 
-Only providers define config files under `infrastructure/`. All environment settings, defaults and validation, including settings shared across providers, belong in the selected provider's `<provider>/<provider>-<area>.config.ts`, with tests beside it. For provider-backed areas, including native transports, register the selected provider's `registerAs()` namespace once through `ConfigModule.forFeature()` in the owning area module and inject its `.KEY` within that module. Do not create any `*.config.ts` file at the area root, including wrappers that hold, select or compose provider configuration. The area module selects the provider and registers its config and any client or adapter together, as in the mail area. Fields shared by provider option variants still belong to the selected provider's validated configuration; a shared type does not require a separate configuration namespace.
+Only providers define config files under `infrastructure/`. All environment settings, defaults and validation, including settings shared across providers, belong in the selected provider's `<provider>/<provider>-<area>.config.ts`, with tests beside it. For provider-backed areas, register the selected provider's `registerAs()` namespace once through `ConfigModule.forFeature()` in the owning area module and inject its `.KEY` within that module. Do not create any `*.config.ts` file at the area root, including wrappers that hold, select or compose provider configuration. The area module selects the provider and registers its config and any client or adapter together, as in the mail area. Fields shared by provider option variants still belong to the selected provider's validated configuration; a shared type does not require a separate configuration namespace.
 
-Native transport settings follow the same provider ownership rule and are registered directly by the area module. Keep a simple mapping from validated settings to native transport options in that factory; do not add a root config wrapper or a separate options file. For bootstrap access, declare a provider-neutral options injection token in `<area>.constants.ts` and alias it to the registered provider config with `useExisting` (section 3).
-
-Loading an area must not validate or require settings for an inactive provider. All config files remain private to the area. Native transport bootstrap may import only the public options token described in section 3.
+Loading an area must not validate or require settings for an inactive provider. All config files remain private to the area.
 
 ### Shared options contracts
 
 - For a service area's application-owned configuration, define `<Area>Options` in `<area>.interface.ts` as a union of all supported provider variants, following Nest's `MicroserviceOptions` pattern. With one supported provider, alias that single variant, such as `type MailOptions = ResendMailOptions`; extend the union when another provider is implemented.
 - Define each `<Provider><Area>Options` variant in the same area interface file, with a literal `provider` discriminator and provider-specific client settings under `options`. Common fields may live in `Base<Area>Options`. Do not force one provider's credentials or settings onto every variant, add unsupported variants, or duplicate these contracts inside provider folders.
 - Provider config factories validate their environment settings and return their concrete variant. Use the aggregate `<Area>Options` type where multiple variants are accepted; provider-specific clients consume their concrete variant, directly or through `ConfigType<typeof providerConfig>`. The union does not permit a root config factory.
-- Configured third-party modules and native transports retain their library's options contracts, such as `KafkaOptions`; do not add an area interface file or duplicate a native contract solely to follow this naming convention.
+- Configured third-party modules retain their library's options contracts; do not add an area interface file or duplicate a library contract solely to follow this naming convention.
 
 ## 3. Public surface
 
@@ -64,7 +63,7 @@ Each area is one of three kinds:
 
 - Service area: wraps an external system behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `<area>.exception.ts` or files under `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
 - Shared-contract implementation area: integrates an external system through a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts`, `<area>.exception.ts` and files under `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
-- Configured third-party module: configures a third-party Nest module through its `forRootAsync()` or supplies the framework's native transport options, and adds no API of its own. If the configured module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. If the configured module is not global, the area's module re-exports it, and the modules that use it import the area's module. For native transports, the selected provider's registered config factory returns the framework's transport options. The area module binds a public options token from `<area>.constants.ts` with `{ provide: <AREA>_OPTIONS, useExisting: providerConfig.KEY }` and exports that token. Only `configure-app.ts` may import this constants file from outside the area, resolving options with `app.get<MicroserviceOptions>(<AREA>_OPTIONS)`. Bootstrap imports no area or provider config files and does not call their factories. Nest retains ownership of the transport lifecycle.
+- Configured third-party module: configures a third-party Nest module through its `forRootAsync()` and adds no API of its own. If the configured module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. If the configured module is not global, the area's module re-exports it, and the modules that use it import the area's module.
 
 ## 4. Provider adapters
 
