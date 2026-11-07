@@ -14,7 +14,7 @@ import {
 import { type User as UserEntity } from './entities/user.entity.js';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { StorageService } from '../../infrastructure/storage/storage.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { UsersRepository } from './users.repository.js';
 
 @Injectable()

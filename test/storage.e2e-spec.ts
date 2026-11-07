@@ -5,14 +5,22 @@ import {
 
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
-import { StorageException } from './../src/infrastructure/storage/storage.exception.js';
-import { StorageModule } from './../src/infrastructure/storage/storage.module.js';
-import { StorageService } from './../src/infrastructure/storage/storage.service.js';
+import { StorageException } from '../src/modules/storage/storage.exception.js';
+import { StorageModule } from '../src/modules/storage/storage.module.js';
+import { StorageService } from '../src/modules/storage/storage.service.js';
+import s3Config from '../src/infrastructure/s3/s3.config.js';
 
 async function createStorage(): Promise<TestingModule> {
   return Test
     .createTestingModule({
-      imports: [ConfigModule.forRoot({ ignoreEnvFile: true }), StorageModule],
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [s3Config]
+        }),
+        StorageModule
+      ],
     })
     .compile();
 }
@@ -50,6 +58,22 @@ describe('Storage (e2e)', () => {
     expect(response.headers.get('content-type')).toBe('text/plain');
     expect(response.headers.get('cache-control')).toBe('public, max-age=60');
     expect(await response.text()).toBe('hello');
+  });
+
+  it('keeps objects outside public/ inaccessible without authentication', async () => {
+    const publicObjectKey = publicKey('private.txt');
+    const key = publicObjectKey.replace(/^public\//, 'private/');
+
+    await storage.putObject({
+      key,
+      body: Buffer.from('private'),
+      contentType: 'text/plain'
+    });
+
+    const url = storage.buildPublicUrl(publicObjectKey).replace('/public/', '/private/');
+    const response = await fetch(url);
+
+    expect(response.status).toBe(403);
   });
 
   it('serves a key with characters that need URL encoding', async () => {

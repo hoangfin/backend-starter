@@ -113,17 +113,21 @@ services:
     image: chrislusf/seaweedfs:4.46
     restart: unless-stopped
     env_file: .env
-    command: server -s3 -s3.autoCreateBucket=false
+    command: server -ip=seaweedfs -ip.bind=0.0.0.0 -s3 -s3.autoCreateBucket=false
     ports:
       - '8333:8333'
     volumes:
       - seaweedfs-data:/data
+      - ./docker/seaweedfs/init.sh:/setup/init.sh:ro
+    post_start:
+      - command: /bin/sh /setup/init.sh
     healthcheck:
-      test: ['CMD-SHELL', 'curl -s -o /dev/null http://127.0.0.1:8333/']
+      test: ['CMD-SHELL', 'test -f /tmp/seaweedfs-initialized && curl -s --max-time 2 -o /dev/null -w "%{http_code}" http://127.0.0.1:8333/ | grep -qx 403']
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 10s
+
 
 volumes:
   postgres-data:

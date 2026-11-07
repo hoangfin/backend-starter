@@ -11,8 +11,8 @@ $ npm install
 # local config, read by the app and docker compose
 $ cp .env.example .env
 
-# start all docker services
-$ docker compose up -d
+# start infrastructure and wait for storage initialization
+$ docker compose up -d --wait
 
 # initialize application resources and start the API in watch mode
 $ npm run start:dev
@@ -28,12 +28,13 @@ Initialization scripts live in `scripts/init/`:
   compiled JavaScript.
 - `010.debezium.mjs` prepares PostgreSQL replication for Debezium after database initialization.
 - `015.outbox.mjs` prepares the outbox publication and registers its Debezium connector.
-- `020.storage.mjs` waits up to 60 seconds for storage, creates the configured bucket if missing, and applies the
-  public-read policy for objects under `public/`.
 
-Storage initialization preserves existing objects and uses the S3 settings and AWS
-credentials from `.env`. It runs on the host through Node.js; Compose does not
-provision buckets.
+Compose provisions development storage inside the SeaweedFS container through
+its `post_start` hook. It runs `docker/seaweedfs/init.sh` to wait for the native
+endpoints, create the configured bucket if missing, and apply public reads under
+`public/`, preserving existing objects. The container becomes healthy only after
+initialization succeeds. Provisioning reuses SeaweedFS's native shell and runs
+independently of backend startup. See [storage setup](docs/storage.md).
 
 ## Kafka and Debezium
 

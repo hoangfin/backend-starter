@@ -22,12 +22,13 @@ import { OutboxModule } from './modules/outbox/outbox.module.js';
 import kafkaConfig from './infrastructure/kafka/kafka.config.js';
 import { BullModule } from '@nestjs/bullmq';
 import bullmqConfig from './infrastructure/bullmq/bullmq.config.js';
+import s3Config from './infrastructure/s3/s3.config.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [kafkaConfig]
+      load: [kafkaConfig, s3Config]
     }),
     BullModule.forRootAsync(bullmqConfig.asProvider()),
     AuthenticationModule.forRoot(),

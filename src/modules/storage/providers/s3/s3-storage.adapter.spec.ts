@@ -16,7 +16,7 @@ import {
 } from './s3-storage.client.js';
 
 import { type S3Client } from '@aws-sdk/client-s3';
-import s3StorageConfig from './s3-storage.config.js';
+import s3Config from '../../../../infrastructure/s3/s3.config.js';
 import { S3StorageAdapter } from './s3-storage.adapter.js';
 
 function s3Error(code: string, message: string): string {
@@ -92,7 +92,7 @@ describe('S3StorageAdapter', () => {
           S3StorageAdapter,
           s3StorageClientProvider,
           {
-            provide: s3StorageConfig.KEY,
+            provide: s3Config.KEY,
             useValue: {
               provider: 's3',
               publicBaseUrl: `${endpoint}/uploads`,

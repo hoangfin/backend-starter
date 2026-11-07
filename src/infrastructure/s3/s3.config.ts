@@ -14,7 +14,6 @@ import {
 } from 'class-validator';
 
 import { registerAs } from '@nestjs/config';
-import { type S3StorageOptions } from '../storage.interface.js';
 
 class S3StorageEnvironment {
   @Transform(({ value }) => value || null)
@@ -59,7 +58,7 @@ class S3StorageEnvironment {
   STORAGE_PUBLIC_BASE_URL: string;
 }
 
-export default registerAs('s3', (): S3StorageOptions => {
+export default registerAs('s3', () => {
   const env = plainToInstance(S3StorageEnvironment, process.env);
 
   const errors = validateSync(env);
@@ -71,7 +70,7 @@ export default registerAs('s3', (): S3StorageOptions => {
   }
 
   return {
-    provider: 's3',
+    provider: 's3' as const,
     publicBaseUrl: env.STORAGE_PUBLIC_BASE_URL,
     options: {
       endpoint: env.S3_ENDPOINT,

@@ -7,16 +7,13 @@ import {
 import {
   S3_STORAGE_CLIENT,
   s3StorageClientProvider,
-} from './s3/s3-storage.client.js';
+} from './providers/s3/s3-storage.client.js';
 
-import { ConfigModule } from '@nestjs/config';
-import { S3StorageAdapter } from './s3/s3-storage.adapter.js';
+import { S3StorageAdapter } from './providers/s3/s3-storage.adapter.js';
 import { StorageAdapter } from './storage.adapter.js';
-import s3StorageConfig from './s3/s3-storage.config.js';
 import { StorageService } from './storage.service.js';
 
 @Module({
-  imports: [ConfigModule.forFeature(s3StorageConfig)],
   providers: [
     StorageService,
     {

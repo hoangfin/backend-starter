@@ -17,7 +17,7 @@ import { toUser } from './users.mapper.js';
 import { type User as UserEntity } from './entities/user.entity.js';
 import { PasswordHasher } from '@nestjs/authentication';
 import { EntityManager } from '@mikro-orm/postgresql';
-import { StorageService } from '../../infrastructure/storage/storage.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { type PagePaginatedResult } from '../../common/interfaces/pagination.interface.js';
 import { EmailAlreadyInUseException } from './users.exception.js';
 import { UsersAvatarService } from './users-avatar.service.js';

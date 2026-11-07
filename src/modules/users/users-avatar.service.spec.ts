@@ -12,7 +12,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { vi } from 'vitest';
-import { StorageService } from '../../infrastructure/storage/storage.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { User as UserEntity } from './entities/user.entity.js';
 import { UsersRepository } from './users.repository.js';
 import { UsersAvatarService } from './users-avatar.service.js';

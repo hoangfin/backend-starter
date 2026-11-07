@@ -1,6 +1,6 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Module } from '@nestjs/common';
-import { StorageModule } from '../../infrastructure/storage/storage.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { UserIdentity } from './entities/user-identity.entity.js';
 import { User } from './entities/user.entity.js';
 import { UsersAvatarService } from './users-avatar.service.js';

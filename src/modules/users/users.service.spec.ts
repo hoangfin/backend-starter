@@ -20,7 +20,7 @@ import { vi } from 'vitest';
 import { PasswordHasher } from '@nestjs/authentication';
 import { type UserDisabledBy } from './users.interface.js';
 import { type PagePaginatedResult } from '../../common/interfaces/pagination.interface.js';
-import { StorageService } from '../../infrastructure/storage/storage.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { EmailAlreadyInUseException } from './users.exception.js';
 import { UsersAvatarService } from './users-avatar.service.js';
 import { UsersRepository } from './users.repository.js';

@@ -4,11 +4,7 @@ import {
   Wait
 } from 'testcontainers';
 
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { type TestResources } from './types.js';
-
-const execFileAsync = promisify(execFile);
 
 export const s3 = {
   AWS_ACCESS_KEY_ID: 'test-s3-access-key',
@@ -19,25 +15,47 @@ export const s3 = {
 
 export async function startStorage(resources: TestResources): Promise<StartedTestContainer> {
   const seaweedfs = await new GenericContainer('chrislusf/seaweedfs:4.46')
+    .withNetwork(resources.network)
+    .withNetworkAliases('seaweedfs')
     .withEnvironment(s3)
-    .withCommand(['server', '-s3', '-s3.autoCreateBucket=false'])
+    .withCommand([
+      'server',
+      '-ip=seaweedfs',
+      '-ip.bind=0.0.0.0',
+      '-s3',
+      '-s3.autoCreateBucket=false'
+    ])
     .withExposedPorts(8333)
-    .withWaitStrategy(Wait.forHttp('/', 8333).forStatusCode(403))
+    .withCopyFilesToContainer([{
+      source: './docker/seaweedfs/init.sh',
+      target: '/setup/init.sh'
+    }])
+    .withHealthCheck({
+      test: [
+        'CMD-SHELL',
+        'test -f /tmp/seaweedfs-initialized && curl -s --max-time 2 -o /dev/null -w "%{http_code}" http://127.0.0.1:8333/ | grep -qx 403'
+      ],
+      interval: 1_000,
+      timeout: 3_000,
+      retries: 60
+    })
+    .withWaitStrategy(Wait.forListeningPorts())
     .start();
 
   resources.containers.push(seaweedfs);
 
-  const s3Endpoint = `http://${seaweedfs.getHost()}:${seaweedfs.getMappedPort(8333)}`;
+  await initializeStorage(seaweedfs);
 
-  await execFileAsync(process.execPath, ['./scripts/init/020.storage.mjs'], {
-    env: {
-      ...process.env,
-      ...s3,
-      S3_ENDPOINT: s3Endpoint,
-      S3_FORCE_PATH_STYLE: 'true'
-    }
-  });
+  // Repeat setup to verify provisioning is safe for an existing bucket.
+  await initializeStorage(seaweedfs);
 
   return seaweedfs;
 }
 
+async function initializeStorage(container: StartedTestContainer): Promise<void> {
+  const result = await container.exec(['/bin/sh', '/setup/init.sh']);
+
+  if (result.exitCode !== 0) {
+    throw new Error(`SeaweedFS initialization failed: ${result.output}`);
+  }
+}

@@ -15,17 +15,17 @@ import {
 } from '@smithy/core/retry';
 
 import { type ConfigType } from '@nestjs/config';
-import { StorageException } from '../storage.exception.js';
-import { StorageAdapter } from '../storage.adapter.js';
-import s3StorageConfig from './s3-storage.config.js';
-import { type PutObjectInput } from '../storage.interface.js';
+import { StorageException } from '../../storage.exception.js';
+import { StorageAdapter } from '../../storage.adapter.js';
+import s3Config from '../../../../infrastructure/s3/s3.config.js';
+import { type PutObjectInput } from '../../storage.interface.js';
 import { S3_STORAGE_CLIENT } from './s3-storage.client.js';
 
 @Injectable()
 export class S3StorageAdapter implements StorageAdapter {
   constructor(
-    @Inject(s3StorageConfig.KEY)
-    private readonly config: ConfigType<typeof s3StorageConfig>,
+    @Inject(s3Config.KEY)
+    private readonly config: ConfigType<typeof s3Config>,
 
     @Inject(S3_STORAGE_CLIENT)
     private readonly client: S3Client,

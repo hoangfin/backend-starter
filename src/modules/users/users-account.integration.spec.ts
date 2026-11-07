@@ -23,7 +23,7 @@ import { ConflictException } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import { vi } from 'vitest';
 import config from '../../mikro-orm.config.js';
-import { StorageService } from '../../infrastructure/storage/storage.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { User } from './entities/user.entity.js';
 import { UserIdentity } from './entities/user-identity.entity.js';
 import { UsersRepository } from './users.repository.js';

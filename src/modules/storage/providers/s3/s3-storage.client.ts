@@ -1,11 +1,11 @@
 import { S3Client } from '@aws-sdk/client-s3';
 import { type FactoryProvider } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
-import s3StorageConfig from './s3-storage.config.js';
+import s3Config from '../../../../infrastructure/s3/s3.config.js';
 
 export const S3_STORAGE_CLIENT = Symbol('S3_STORAGE_CLIENT');
 
-export const createS3StorageClient = (config: ConfigType<typeof s3StorageConfig>): S3Client =>
+export const createS3StorageClient = (config: ConfigType<typeof s3Config>): S3Client =>
   new S3Client({
     // S3-compatible providers often reject the SDK's default checksums, so send
     // and check them only where an operation requires it. An AWS endpoint set
@@ -30,5 +30,5 @@ export const createS3StorageClient = (config: ConfigType<typeof s3StorageConfig>
 export const s3StorageClientProvider: FactoryProvider<S3Client> = {
   provide: S3_STORAGE_CLIENT,
   useFactory: createS3StorageClient,
-  inject: [s3StorageConfig.KEY],
+  inject: [s3Config.KEY],
 };

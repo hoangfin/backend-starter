@@ -73,8 +73,11 @@
                 "message": "An area's subfolders are private except exceptions/."
               },
               {
-                "regex": "^\\.\\.?/(.*/)?infrastructure/[^/]+/[^/]+\\.config\\.js$",
-                "message": "An area's <area>.config.ts is private."
+                "group": [
+                  "**/infrastructure/*/*.config.js",
+                  "!**/infrastructure/s3/s3.config.js"
+                ],
+                "message": "Import only a provider's public configuration entry point."
               }
             ]
           }
