@@ -1,5 +1,6 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Module } from '@nestjs/common';
+import { PasswordHasher } from '@nestjs/authentication';
 import { StorageModule } from '../storage/storage.module.js';
 import { UserIdentity } from './entities/user-identity.entity.js';
 import { User } from './entities/user.entity.js';
@@ -17,6 +18,7 @@ import { UsersAdminController } from './users-admin.controller.js';
   ],
   controllers: [UsersController, UsersAdminController],
   providers: [
+    PasswordHasher,
     UsersRepository,
     UsersAvatarService,
     UsersService,

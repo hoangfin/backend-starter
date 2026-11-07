@@ -32,8 +32,6 @@ import s3Config from './infrastructure/s3/s3.config.js';
       load: [kafkaConfig, resendConfig, s3Config]
     }),
     BullModule.forRootAsync(bullmqConfig.asProvider()),
-    AuthenticationModule.forRoot(),
-    AuthorizationModule.forRoot(),
     MikroOrmModule.forRootAsync({
       driver: PostgreSqlDriver,
       inject: [ConfigService],
