@@ -22,6 +22,14 @@ Compose starts the infrastructure services. `npm run start:dev` automatically ru
 the `prestart:dev` hook to build the project and initialize application resources before starting the API watcher.
 It stops if any preparation step fails.
 
+Bootstrap and every script in `scripts/init/` require `NODE_ENV=development`.
+Set it in your local `.env`, as shown in `.env.example`. Missing values and other
+environments, including `test`, `staging`, and `production`, cause an error before
+building or initializing resources. This also applies when running an individual
+initialization script directly. The scripts preserve an existing environment
+value; npm commands do not force it to development. Production migrations run
+through the separate migration commands.
+
 Initialization scripts live in `scripts/init/`:
 
 - `001.database.mjs` waits up to 60 seconds for PostgreSQL, applies pending migrations, and runs `DatabaseSeeder` from

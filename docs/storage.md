@@ -25,6 +25,10 @@ To repeat storage setup without building or starting the application:
 node --env-file-if-exists=.env ./scripts/init/050.storage.mjs
 ```
 
+Set `NODE_ENV=development` in your local `.env` before running bootstrap or the
+individual initializer. Other values and an unset `NODE_ENV` are rejected before
+the S3 SDK loads or any storage requests are sent.
+
 The script uses the installed AWS SDK and reads `S3_ENDPOINT`, `S3_REGION`,
 `S3_BUCKET`, and `S3_FORCE_PATH_STYLE` from the environment. Credentials use the
 SDK's normal credential resolution, including `AWS_ACCESS_KEY_ID` and
@@ -40,3 +44,6 @@ The storage E2E fixture runs `scripts/init/050.storage.mjs` from the host agains
 its isolated SeaweedFS container. It repeats initialization to verify that an
 existing bucket is supported. Neither Compose nor the fixture depends on files
 under `docker/`.
+
+The fixture sets `NODE_ENV=development` only for the initializer subprocess;
+Vitest's own environment remains `test`.

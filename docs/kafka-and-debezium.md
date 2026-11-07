@@ -27,6 +27,12 @@ database, run:
 node --env-file-if-exists=.env ./scripts/init/010.debezium.mjs
 ```
 
+Bootstrap and individual initialization scripts require `NODE_ENV=development`
+in the environment or local `.env`. Other values, including an unset `NODE_ENV`,
+are rejected before loading application configuration or connecting to resources.
+E2E fixtures set development mode only for initializer subprocesses against their
+isolated services.
+
 | Client | Kafka bootstrap address |
 | --- | --- |
 | Application running on the host | `localhost:9092` |

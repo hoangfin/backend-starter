@@ -1,12 +1,16 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
-import {
+if (process.env.NODE_ENV !== 'development') {
+  throw new Error('Initialization requires NODE_ENV=development.');
+}
+
+const {
   BucketAlreadyOwnedByYou,
   CreateBucketCommand,
   HeadBucketCommand,
   PutBucketPolicyCommand,
   S3Client
-} from '@aws-sdk/client-s3';
+} = await import('@aws-sdk/client-s3');
 
 const STORAGE_READY_TIMEOUT_MS = 60_000;
 const STORAGE_RETRY_INTERVAL_MS = 1_000;

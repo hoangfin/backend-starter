@@ -1,6 +1,11 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { MikroORM } from '@mikro-orm/postgresql';
-import config from '../../dist/mikro-orm.config.js';
+
+if (process.env.NODE_ENV !== 'development') {
+  throw new Error('Initialization requires NODE_ENV=development.');
+}
+
+const { MikroORM } = await import('@mikro-orm/postgresql');
+const { default: config } = await import('../../dist/mikro-orm.config.js');
 
 const DATABASE_READY_TIMEOUT_MS = 60_000;
 const DATABASE_RETRY_INTERVAL_MS = 1_000;

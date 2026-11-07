@@ -172,6 +172,7 @@ function initializeOutbox(url: string, environment: NodeJS.ProcessEnv = {}): Pro
     env: {
       ...process.env,
       ...environment,
+      NODE_ENV: 'development',
       KAFKA_CONNECT_URL: url
     },
     timeout: 15_000

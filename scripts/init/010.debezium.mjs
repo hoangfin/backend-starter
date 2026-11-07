@@ -1,5 +1,9 @@
-import { MikroORM } from '@mikro-orm/postgresql';
-import config from '../../dist/mikro-orm.config.js';
+if (process.env.NODE_ENV !== 'development') {
+  throw new Error('Initialization requires NODE_ENV=development.');
+}
+
+const { MikroORM } = await import('@mikro-orm/postgresql');
+const { default: config } = await import('../../dist/mikro-orm.config.js');
 
 const orm = await MikroORM.init({
   ...config,

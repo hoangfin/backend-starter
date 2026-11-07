@@ -55,6 +55,7 @@ export async function startKafkaConnect(input: KafkaConnectSetup): Promise<Start
     await execFileAsync(process.execPath, [`./scripts/init/${script}`], {
       env: {
         ...process.env,
+        NODE_ENV: 'development',
         DATABASE_URL: clientUrl,
         KAFKA_CONNECT_URL: connectUrl
       }

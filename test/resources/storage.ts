@@ -49,6 +49,7 @@ async function initializeStorage(container: StartedTestContainer): Promise<void>
   await execFileAsync(process.execPath, ['./scripts/init/050.storage.mjs'], {
     env: {
       ...process.env,
+      NODE_ENV: 'development',
       ...s3,
       S3_ENDPOINT: s3Endpoint,
       S3_FORCE_PATH_STYLE: 'true'

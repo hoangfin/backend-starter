@@ -1,8 +1,12 @@
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { MikroORM } from '@mikro-orm/postgresql';
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.env.NODE_ENV !== 'development') {
+    throw new Error('Initialization requires NODE_ENV=development.');
+  }
+
+  const { MikroORM } = await import('@mikro-orm/postgresql');
   const { default: config } = await import('../../dist/mikro-orm.config.js');
 
   const connectUrl = new URL(process.env.KAFKA_CONNECT_URL ?? 'http://localhost:8083');

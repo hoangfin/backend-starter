@@ -3,6 +3,10 @@ import { once } from 'node:events';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+if (process.env.NODE_ENV !== 'development') {
+  throw new Error('Initialization requires NODE_ENV=development.');
+}
+
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const initDirectory = new URL('./init/', import.meta.url);
 const entries = await readdir(initDirectory, { withFileTypes: true });
