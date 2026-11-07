@@ -5,85 +5,61 @@ paths:
 
 # Infrastructure Rules
 
-## 1. What infrastructure is
+## 1. Responsibilities
 
-An infrastructure area owns connection setup or integration with an external system, such as storage providers, mail services, message brokers or database connections. It lives in `src/infrastructure/<area>/`.
+Provider environment configuration lives in `src/infrastructure/<provider>/`. It validates external connection settings and returns options consumed by Nest integrations or module-owned clients.
 
-Application data persistence through the configured ORM belongs to the owning module, including shared operational capabilities such as outbox event persistence. Accessing a database, implementing a shared contract or being reused by several modules does not by itself make a component infrastructure. Choose its location by responsibility (`modules.md` section 1).
+Application-owned capabilities, including mail, storage and outbox persistence, belong in `src/modules/<name>/`. Their services, contracts, exceptions, adapters and clients stay with the capability (`modules.md`). Native integrations such as BullMQ and Kafka use their library APIs directly; configuration alone does not require a wrapper module, service or adapter.
 
-Framework-native transport settings used only during application bootstrap, such as Kafka options, live directly in `src/config/` (`project-structure.md` section 7). Do not create an infrastructure area solely to register these settings.
-
-## 2. Layout
+## 2. Provider configuration layout
 
 ```text
 src/infrastructure/
-  <area>/                             # one folder per area
-    <area>.entity.ts                  # preferred when the area has one entity file
-    entities/                         # use when the area has multiple entity files
-      *.entity.ts
-    <area>.module.ts
-    <area>.exception.ts               # preferred: area's public exceptions in one file
-    exceptions/                       # split into separate files when the single file grows too large
-      *.exception.ts
-    <area>.service.ts                 # provider-neutral API that modules inject
-    <area>.adapter.ts                 # abstract class every provider adapter implements
-    <area>.interface.ts               # public contracts and shared client options
-    <area>-<concept>.ts               # value object for one of the area's concepts, private
-    *.spec.ts                         # unit tests for area-level source files
-    <provider>/                       # one folder per provider (section 4)
-      <provider>-<area>.config.ts     # provider settings and validation, when needed
-      <provider>-<area>.adapter.ts    # provider-specific implementation
-      <provider>-<area>.client.ts     # injectable client wrapper or raw SDK factory provider
-      <provider>-<area>.constants.ts  # provider-owned fixed values, when needed
-      *.spec.ts                       # unit tests for provider source files
+  bullmq/
+    bullmq.config.ts
+    bullmq.config.spec.ts
+  kafka/
+    kafka.config.ts
+    kafka.config.spec.ts
+  resend/
+    resend.config.ts
+    resend.config.spec.ts
+  s3/
+    s3.config.ts
+    s3.config.spec.ts
 ```
 
-For area-owned entities, prefer `<area>.entity.ts` at the area root when there is a single entity file. When the area has multiple entity files, place them in `entities/` with descriptive `*.entity.ts` names.
+- Use `<provider>/<provider>.config.ts`, with tests beside it. Keep environment settings, defaults, normalization and validation together in that file. Shared fields such as `MAIL_FROM` and `STORAGE_PUBLIC_BASE_URL` belong to the selected provider's configuration too.
+- Default-export `registerAs('<provider>', () => options)`. Read `process.env` inside the factory, so registration controls when validation runs. Do not construct SDK clients, open connections or provision external resources in configuration factories.
+- Use the existing `plainToInstance()` and `class-validator` pattern for typed defaults and startup validation. Convert environment strings explicitly where needed; reject malformed numbers, booleans and URLs instead of silently accepting them. Throw on invalid settings, naming the variables without including secrets or raw credential-bearing values.
+- Return the native library options for framework integrations, such as `BullRootModuleOptions` and `KafkaOptions`. For module-owned clients, return an application-owned object with the concrete `provider` discriminator and client settings under `options`, plus shared capability fields when needed. Keep it compatible with the module's options contract without importing that contract from `modules/`.
+- App-wide settings such as port and CORS belong in `src/config/`. Settings owned solely by a module belong in its `<name>.config.ts`. Provider configuration does not move to either location merely because several consumers use it.
 
-Prefer one root `<area>.exception.ts` for the area's transport-neutral exceptions, including multiple related exception classes. When that file grows too large to navigate or maintain comfortably, split it into `exceptions/`, with one class per descriptive `<name>.exception.ts` file. Both the root exception file and the split exception files are public for callers that need to catch the area's exceptions.
+## 3. Registration and public surface
 
-Which files an area has depends on its kind (section 3). A service area has the root service, adapter and interface files. A provider client file is needed when the SDK exposes a client object; provider config files are needed when the provider has settings. Add `<area>-<concept>.ts` only when a concept has rules of its own (validation, normalization): such a value object has a private constructor and a static `parse()`, so an invalid value can't exist. A shared-contract implementation area has no `<area>.service.ts`, `<area>.adapter.ts` or `<area>.interface.ts`: its adapters implement the `common/` contract instead. A configured third-party module has `<area>.module.ts` and provider-owned config files as needed; it does not need a custom service or adapter hierarchy.
+These provider configuration files are public entry points for composition roots and the integrations that consume their options. Environment classes and validation helpers remain private.
 
-Place provider-owned named constants, such as error identifiers and protocol mappings, in `<provider>/<provider>-<area>.constants.ts`, even when only one provider file uses them. Keep this file private to the area and limited to fixed values. Configuration loading/validation, dependency-injection provider declarations and runtime-derived local variables stay in their owning files.
+- Register each selected provider namespace once in `AppModule`. Kafka, Resend and S3 are loaded through `ConfigModule.forRoot({ isGlobal: true, load: [kafkaConfig, resendConfig, s3Config] })`. BullMQ is wired through `BullModule.forRootAsync(bullmqConfig.asProvider())`; do not also add it to `load`.
+- Module-owned clients inject `@Inject(providerConfig.KEY)` with `ConfigType<typeof providerConfig>`. Registering configuration globally makes its token available; importing its file alone does not register it. Do not reload these namespaces with `ConfigModule.forFeature()` in mail or storage, or introduce provider-neutral config wrappers.
+- `configure-app.ts` resolves the registered Kafka options with `app.get<ConfigType<typeof kafkaConfig>>(kafkaConfig.KEY)` and passes them to `connectMicroservice()`. It does not call the factory. `.KEY` is a DI token, not a configuration path for `ConfigService`. Nest owns the transport lifecycle.
+- Provider implementations may import their corresponding configuration entry point. Capability services and other modules' callers use the owning module's public API instead of reading provider settings directly.
+- Focused integration tests may load the corresponding public configuration in their testing composition root. Keep those tests on native library APIs or the capability's exported service; this does not permit importing private module providers.
+- Register only implemented, selected providers. Do not load inactive providers' namespaces or add an environment-based selector for providers the application does not implement.
 
-Only providers define config files under `infrastructure/`. All environment settings, defaults and validation, including settings shared across providers, belong in the selected provider's `<provider>/<provider>-<area>.config.ts`, with tests beside it. For provider-backed areas, register the selected provider's `registerAs()` namespace once through `ConfigModule.forFeature()` in the owning area module and inject its `.KEY` within that module. Do not create any `*.config.ts` file at the area root, including wrappers that hold, select or compose provider configuration. The area module selects the provider and registers its config and any client or adapter together, as in the mail area. Fields shared by provider option variants still belong to the selected provider's validated configuration; a shared type does not require a separate configuration namespace.
+## 4. Runtime provider implementations
 
-Loading an area must not validate or require settings for an inactive provider. All config files remain private to the area.
-
-### Shared options contracts
-
-- For a service area's application-owned configuration, define `<Area>Options` in `<area>.interface.ts` as a union of all supported provider variants, following Nest's `MicroserviceOptions` pattern. With one supported provider, alias that single variant, such as `type MailOptions = ResendMailOptions`; extend the union when another provider is implemented.
-- Define each `<Provider><Area>Options` variant in the same area interface file, with a literal `provider` discriminator and provider-specific client settings under `options`. Common fields may live in `Base<Area>Options`. Do not force one provider's credentials or settings onto every variant, add unsupported variants, or duplicate these contracts inside provider folders.
-- Provider config factories validate their environment settings and return their concrete variant. Use the aggregate `<Area>Options` type where multiple variants are accepted; provider-specific clients consume their concrete variant, directly or through `ConfigType<typeof providerConfig>`. The union does not permit a root config factory.
-- Configured third-party modules retain their library's options contracts; do not add an area interface file or duplicate a library contract solely to follow this naming convention.
-
-## 3. Public surface
-
-Each area is one of three kinds:
-
-- Service area: wraps an external system behind the app's own API. Modules call only `<area>.service.ts`. They import `<area>.module.ts` only into an `imports` array, `<area>.interface.ts` only for the types of values they pass to or get back from the service, and `<area>.exception.ts` or files under `exceptions/` only to catch what the service throws. Everything else is private, and the module exports only the service. The service's methods take and return the app's own types from `<area>.interface.ts`, never the provider SDK's request or response types, so switching provider doesn't change callers.
-- Shared-contract implementation area: integrates an external system through a contract defined in `common/` whose purpose is independent of a particular infrastructure area. `<area>.module.ts`, `<area>.exception.ts` and files under `exceptions/` are public. The module binds the shared contract's token to its adapter and exports the token. Callers inject the shared contract, never the adapter. Keep area-owned contracts, such as `StorageAdapter`, inside their service area.
-- Configured third-party module: configures a third-party Nest module through its `forRootAsync()` and adds no API of its own. If the configured module registers global providers, only `AppModule` imports the area, the area exports nothing, and modules use the library's own feature API (its `forFeature()`), never the area. If the configured module is not global, the area's module re-exports it, and the modules that use it import the area's module.
-
-## 4. Provider adapters
-
-- The provider subfolder's files, the adapter and its client, follow `adapters.md`.
-- In a service area, `<area>.adapter.ts` declares the contract every provider adapter implements, as an abstract class `<Area>Adapter` that holds only abstract method signatures, with no fields or method bodies. Being a class, it exists at runtime, so it is both the type and the injection token.
-- The service injects `<Area>Adapter`, never a provider's adapter class, and adds nothing provider-specific itself. `<area>.module.ts` binds the contract to one provider (`{ provide: <Area>Adapter, useClass: <Provider><Area>Adapter }`) and registers that provider's config and client, so switching providers stays within the module's wiring.
-- In a shared-contract implementation area there is no service: the adapter implements the `common/` contract and is bound to its token (section 3).
-- `<area>.module.ts` registers an application-owned injectable client class directly, or registers a factory provider for a raw SDK instance or asynchronous initialization (`adapters.md`). The module owns client resources and releases them in `onApplicationShutdown()` when cleanup is required. For cleanup injection, type the client only by the method called; the module never imports the SDK. Do not add a no-op shutdown hook for clients without owned resources to release.
+- Mail implementations live in `modules/mail/providers/resend/`; storage implementations live in `modules/storage/providers/s3/`. Their adapters and clients follow `adapters.md` and the provider-backed capability rules in `modules.md` section 3.
+- The owning capability module binds its abstract adapter contract, registers its client, exports its service and owns any required client cleanup. Provider SDK types and failures do not escape through the service API.
+- Keep application persistence, entities and repositories in their owning modules. Configuring an external connection does not make the application's data or use cases infrastructure.
 
 ## 5. Dependencies
 
-- Never import from `modules/`. An area has no business logic and no knowledge of its callers.
-- An area may import `common/` and another area's public surface, never its provider subfolders.
-- Business and shared operational entities belong to their owning modules. An area may own technical tables only when they support its external integration; application persistence capabilities such as the outbox belong in `modules/`.
-- Do not mark area modules `@Global()`. A module that needs a service area or shared-contract implementation area imports the area's module, so its dependencies stay visible. The only global providers come from third-party modules that register them that way, and only `AppModule` imports those areas.
+- Never import from `modules/` into `infrastructure/`, including type-only imports. Configuration must remain independent of the capabilities that consume it.
+- Infrastructure may use `common/` and app-wide configuration where appropriate. `common/` does not import infrastructure or modules (`project-structure.md` section 3).
+- Keep provider-specific validation helpers inside their configuration file unless they have an independently useful generic purpose. Do not create service hierarchies or generic helper folders to register settings.
 
 ## 6. Testing
 
-- Unit-test a service area's service with a fake adapter.
-- Test the area against a local emulator or container of the provider when one exists, otherwise against a local server that speaks the provider's protocol (`adapters.md`), never the provider's hosted sandbox or the real provider without asking, in `test/<area>.e2e-spec.ts`. The test builds a testing module from `<area>.module.ts` and calls the service, or for a shared-contract implementation area the bound token, so it stays on the public surface (`project-structure.md` section 9) while still exercising the adapter.
-- Start emulators and local servers used by area e2e tests in `test/global-setup.ts`, and stop them in its teardown. These tests run only through the e2e configuration. Adapter failure tests may start and stop their own local protocol server in a co-located `*.spec.ts`, with cleanup in test hooks.
-- Failures the emulator can't produce are tested at the adapter (`adapters.md`).
-- Test each provider's settings and validation in `<provider>/<provider>-<area>.config.spec.ts`: valid values parse, and each invalid value throws. Test provider selection and registration in `<area>.module.spec.ts` through the area's module; when selection is configurable, verify that rejecting an unsupported provider does not load another provider's settings.
+- Test each provider factory in `<provider>/<provider>.config.spec.ts`: valid settings, defaults, normalization and rejection of malformed values. Stub environment variables per test and restore them afterward.
+- Test DI registration when it is relevant: compile a testing module with the configuration registered, resolve its `.KEY`, and verify invalid settings reject compilation. Close the testing module afterward.
+- Config tests need no external services and do not provision resources. Integration E2E tests exercise the native library or owning capability against local containers or protocol servers. Shared E2E resources belong in `test/global-setup.ts`; adapter failure tests may own a local server with cleanup in their hooks (`adapters.md`). Ask before testing against a hosted provider.

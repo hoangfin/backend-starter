@@ -7,13 +7,13 @@ paths:
 
 ## 1. What a module is
 
-A module is a business capability (users, billing, orders) or a shared operational capability (health, metrics, outbox event persistence). It lives in `src/modules/<name>/` and owns its code, data and events. Shared modules follow the same ownership and public-surface rules as other modules; reuse alone does not determine placement.
+A module is a business capability (users, billing, orders) or a shared operational capability (mail, storage, health, metrics, outbox event persistence). It lives in `src/modules/<name>/` and owns its code, data and events. Shared modules follow the same ownership and public-surface rules as other modules; reuse alone does not determine placement.
 
 Modules may own entities and access the application database through repositories using the configured ORM. Code that decides what the app does with a request, message or event lives in a module: every controller and every handler.
 
-Connection setup and integrations with external systems, such as storage providers, mail services, message brokers and database connections, belong in `infrastructure/` (`infrastructure.md`). Application data persistence through the configured ORM belongs to the owning module.
+Provider environment configuration belongs in `infrastructure/<provider>/<provider>.config.ts` (`infrastructure.md`). Application-owned APIs for external capabilities, such as mail and storage, belong in modules, including their services, contracts, exceptions and provider implementations. Application data persistence through the configured ORM belongs to the owning module.
 
-For example, outbox event persistence belongs in `modules/outbox/`: its service owns enqueueing rules and transaction requirements, and its repository handles database access. Use the normal service/repository layout rather than a provider adapter solely because it persists to PostgreSQL. External broker connections and relay integrations remain infrastructure.
+For example, outbox event persistence belongs in `modules/outbox/`: its service owns enqueueing rules and transaction requirements, and its repository handles database access. Use the normal service/repository layout rather than a provider adapter solely because it persists to PostgreSQL. Native broker connection options belong in infrastructure configuration; Nest owns the transport lifecycle.
 
 ## 2. Module layout
 
@@ -30,6 +30,8 @@ src/modules/<name>/
   <name>.repository.ts
   <name>.mapper.ts      # pure conversion functions (mappers.md)
   <name>.interface.ts   # application contracts and explicitly marked internal types
+  <name>.adapter.ts     # abstract provider contract, when needed
+  <name>.exception.ts   # related transport-neutral exceptions, when needed
   *.spec.ts
   dto/
     *.dto.ts
@@ -38,6 +40,12 @@ src/modules/<name>/
   exceptions/
     *.exception.ts      # public (project-structure.md section 2)
   handlers/             # event handlers (in-process and Kafka consumers)
+  providers/            # private implementations for provider-backed capabilities
+    <provider>/
+      <provider>-<name>.adapter.ts
+      <provider>-<name>.client.ts
+      <provider>-<name>.constants.ts
+      *.spec.ts
 ```
 
 Prefer one root mapper and one root interface file, such as `users/users.mapper.ts`
@@ -51,10 +59,21 @@ application contracts.
 
 Input flows from `Controller (HTTP DTO) -> Service (Application Input) -> Repository (Persistence Input)`. Each layer owns its contract; structurally compatible values may pass without unnecessary mapping. These are project conventions. See [dto.md](dto.md), [services.md](services.md), [repositories.md](repositories.md) and the parameter rules in [typescript.md](typescript.md).
 
-- Other modules may import only `<name>.service.ts`, `<name>.events.ts`, `exceptions/`, and public application inputs, results and supporting contract types. Import those contract types through type-only imports from `<name>.interface.ts` or its split equivalents in `interfaces/`. This permission excludes persistence contracts, ORM-derived types and entity-accepting mapper inputs, even when they share a file with public types.
+- Other modules may import only `<name>.service.ts`, `<name>.events.ts`, `<name>.exception.ts`, `exceptions/`, and public application inputs, results and supporting contract types. Import those contract types through type-only imports from `<name>.interface.ts` or its split equivalents in `interfaces/`. This permission excludes persistence contracts, provider configuration options, ORM-derived types and entity-accepting mapper inputs, even when they share a file with public types.
 - `<name>.module.ts` may be imported only by `app.module.ts` or by another module's `imports` array for Nest wiring.
 - File-import permissions do not make a provider injectable. The owning module registers a shared service in `providers` and exposes it through `exports`; the consuming module imports that owning module, directly or through a module that re-exports it. Importing both modules into `AppModule` alone does not share their providers. Do not register the service again in the consumer's `providers` ([Shared modules](https://docs.nestjs.com/modules#shared-modules)).
-- From an infrastructure area, import only `<area>.module.ts` (in the `imports` array), `<area>.service.ts`, `<area>.interface.ts`, `<area>.exception.ts` and files under `exceptions/`. Never its provider subfolders (`<provider>/`) or its `<area>.config.ts`.
+- Provider implementations may import their selected provider's public infrastructure configuration entry point, such as `infrastructure/resend/resend.config.ts` or `infrastructure/s3/s3.config.ts`, and inject its registered token (`infrastructure.md` section 3). Capability services and their callers use the module's contracts, not provider configuration or SDK types. Other modules never import a capability's `providers/` files or root adapter contract.
+
+### Provider-backed capabilities
+
+- Keep provider implementations under `providers/<provider>/`, as in mail and storage, and follow `adapters.md`. Provider SDK construction, calls and error classification stay there; environment loading and validation stay in infrastructure configuration.
+- The root `<name>.adapter.ts` declares an abstract class `<Name>Adapter` with only abstract method signatures. It serves as the runtime injection token. The service injects that contract, and the module binds it with `{ provide: <Name>Adapter, useClass: <Provider><Name>Adapter }` and registers the provider's client. Implement the contract with `implements`, not `extends`.
+- Export only the capability service from Nest. Its public methods use application-owned types and expose declared transport-neutral exceptions (`services.md`); callers translate those failures at their own application boundary.
+- Register provider configuration once in `AppModule`, as described in `infrastructure.md` section 3. Do not load it again with `ConfigModule.forFeature()` in the capability module or add a root configuration wrapper. Module-owned application settings still follow the normal `<name>.config.ts` pattern.
+- Define `<Name>Options` in `<name>.interface.ts` as a union of supported provider variants. With one provider, alias that variant, such as `type MailOptions = ResendMailOptions`. Each variant has a literal `provider` discriminator and provider-specific settings under `options`; shared fields may live in `Base<Name>Options`. Keep these configuration types internal to the module. Infrastructure factories return compatible objects without importing module types, preserving dependency direction. Use `ConfigType<typeof providerConfig>` when injecting concrete provider options. Native Nest integrations retain the library's options contracts.
+- Put provider-owned fixed values in `providers/<provider>/<provider>-<name>.constants.ts`. Keep configuration loading, DI provider declarations and runtime-derived values in their owning files. Keep capability concepts with their own validation, such as `StorageKey`, at the module root as private `<name>-<concept>.ts` files.
+- The module owns client resources and releases them in `onApplicationShutdown()` when cleanup is required. For cleanup injection, type the client by the method used, such as `{ destroy(): void }`, without importing the SDK into the module. Do not add no-op shutdown hooks.
+- Unit-test the service with a fake adapter. Test the capability through its module and exported service against a local emulator or protocol server in `test/<name>.e2e-spec.ts`. Load the public provider configuration in the testing composition root; provider failure tests follow `adapters.md`.
 
 ## 4. Data ownership
 
