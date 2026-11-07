@@ -1,6 +1,8 @@
 # Mail delivery
 
-Import `MailModule` and inject `MailService` to send plain-text email through Resend.
+Import `MailModule` from `src/modules/mail/` and inject `MailService` to send plain-text email through Resend. Its client and adapter live in `providers/resend/` within the module. Resend settings and validation live in `src/infrastructure/resend/resend.config.ts`, alongside the other external-service configurations.
+
+`AppModule` loads `resendConfig` once through the global `ConfigModule.forRoot({ load: [...] })`. `MailModule` consumes the registered configuration and owns its client and adapter. A standalone application or test that imports `MailModule` must also load `resendConfig` through its root configuration module.
 
 ## Setup
 
@@ -29,7 +31,7 @@ Requests abort after the configured timeout, and redirects are rejected. Failure
 ## Unit tests
 
 ```bash
-npm test -- src/infrastructure/mail
+npm test -- src/modules/mail src/infrastructure/resend
 ```
 
 These tests cover service delegation and configuration validation without contacting Resend.

@@ -7,10 +7,27 @@ import {
 
 import { randomUUID } from 'node:crypto';
 import { isEmail } from 'class-validator';
-import { MailModule } from '../../src/infrastructure/mail/mail.module.js';
-import { MailService } from '../../src/infrastructure/mail/mail.service.js';
-import { MailException } from '../../src/infrastructure/mail/mail.exception.js';
-import { type SendMailInput } from '../../src/infrastructure/mail/mail.interface.js';
+import { ConfigModule } from '@nestjs/config';
+import { MailModule } from '../../src/modules/mail/mail.module.js';
+import { MailService } from '../../src/modules/mail/mail.service.js';
+import { MailException } from '../../src/modules/mail/mail.exception.js';
+import { type SendMailInput } from '../../src/modules/mail/mail.interface.js';
+import resendConfig from '../../src/infrastructure/resend/resend.config.js';
+
+async function createMailModule(): Promise<TestingModule> {
+  return Test
+    .createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [resendConfig]
+        }),
+        MailModule
+      ]
+    })
+    .compile();
+}
 
 /*
  * Required environment variables:
@@ -45,7 +62,7 @@ describe.sequential('MailService against live Resend', () => {
     vi.stubEnv('RESEND_BASE_URL', 'https://api.resend.com');
     vi.stubEnv('RESEND_TIMEOUT_MS', '10000');
     vi.stubEnv('RESEND_DEBUG', 'false');
-    moduleRef = await Test.createTestingModule({ imports: [MailModule] }).compile();
+    moduleRef = await createMailModule();
     mailService = moduleRef.get(MailService);
   });
 
@@ -88,7 +105,7 @@ describe.sequential('MailService against live Resend', () => {
     vi.stubEnv('RESEND_API_KEY', 're_invalid_live_test_key');
 
     try {
-      invalidModule = await Test.createTestingModule({ imports: [MailModule] }).compile();
+      invalidModule = await createMailModule();
       const result = invalidModule.get(MailService).send(createMailInput());
       await expect(result).rejects.toBeInstanceOf(MailException);
 

@@ -5,13 +5,13 @@ import {
 
 import { type ConfigType } from '@nestjs/config';
 import { Resend } from 'resend';
-import resendMailConfig from './resend-mail.config.js';
+import resendConfig from '../../../../infrastructure/resend/resend.config.js';
 
 @Injectable()
 export class ResendMailClient extends Resend {
   constructor(
-    @Inject(resendMailConfig.KEY)
-    private readonly config: ConfigType<typeof resendMailConfig>,
+    @Inject(resendConfig.KEY)
+    private readonly config: ConfigType<typeof resendConfig>,
   ) {
     super(config.options.apiKey, {
       baseUrl: config.options.baseUrl

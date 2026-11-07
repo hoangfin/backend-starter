@@ -5,18 +5,18 @@ import {
 
 import { type ConfigType } from '@nestjs/config';
 import { createHash } from 'node:crypto';
-import { MailAdapter } from '../mail.adapter.js';
-import { MailException } from '../mail.exception.js';
-import { type SendMailInput } from '../mail.interface.js';
-import resendMailConfig from './resend-mail.config.js';
+import { MailAdapter } from '../../mail.adapter.js';
+import { MailException } from '../../mail.exception.js';
+import { type SendMailInput } from '../../mail.interface.js';
+import resendConfig from '../../../../infrastructure/resend/resend.config.js';
 import { ResendMailClient } from './resend-mail.client.js';
 import { RESEND_ERROR_NAMES } from './resend-mail.constants.js';
 
 @Injectable()
 export class ResendMailAdapter implements MailAdapter {
   constructor(
-    @Inject(resendMailConfig.KEY)
-    private readonly config: ConfigType<typeof resendMailConfig>,
+    @Inject(resendConfig.KEY)
+    private readonly config: ConfigType<typeof resendConfig>,
 
     private readonly client: ResendMailClient,
   ) {}

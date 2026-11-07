@@ -14,7 +14,6 @@ import {
   Transform
 } from 'class-transformer';
 
-import { type ResendMailOptions } from '../mail.interface.js';
 import { registerAs } from '@nestjs/config';
 
 class ResendMailEnvironment {
@@ -54,7 +53,7 @@ class ResendMailEnvironment {
   RESEND_DEBUG = 'false';
 }
 
-export default registerAs('resend', (): ResendMailOptions => {
+export default registerAs('resend', () => {
   const env = plainToInstance(
     ResendMailEnvironment,
     process.env,
@@ -75,7 +74,7 @@ export default registerAs('resend', (): ResendMailOptions => {
   }
 
   return {
-    provider: 'resend',
+    provider: 'resend' as const,
     from: env.MAIL_FROM,
     options: {
       apiKey: env.RESEND_API_KEY,

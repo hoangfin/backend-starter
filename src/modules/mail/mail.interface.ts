@@ -8,7 +8,7 @@ export interface ResendMailOptions extends BaseMailOptions {
     apiKey: string;
     baseUrl?: string;
     timeoutMs?: number;
-  }
+  };
 }
 
 export type MailOptions = ResendMailOptions;

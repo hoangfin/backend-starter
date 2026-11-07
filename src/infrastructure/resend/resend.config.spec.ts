@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import resendMailConfig from './resend-mail.config.js';
+import resendConfig from './resend.config.js';
 
 describe('Resend mail configuration', () => {
   beforeEach(() => {
@@ -15,7 +15,7 @@ describe('Resend mail configuration', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('registers the Resend namespace with validated mail settings', () => {
-    expect(resendMailConfig()).toEqual({
+    expect(resendConfig()).toEqual({
       provider: 'resend',
       from: 'sender@example.com',
       options: {
@@ -29,7 +29,7 @@ describe('Resend mail configuration', () => {
   it.each(['resend', 'smtp', 'unsupported', ''])('uses the registered provider independently of obsolete MAIL_PROVIDER=%j', (provider) => {
     vi.stubEnv('MAIL_PROVIDER', provider);
 
-    expect(resendMailConfig().provider).toBe('resend');
+    expect(resendConfig().provider).toBe('resend');
   });
 
   it.each([
@@ -42,15 +42,15 @@ describe('Resend mail configuration', () => {
   ])('rejects invalid sender %j', (from) => {
     vi.stubEnv('MAIL_FROM', from);
 
-    expect(() => resendMailConfig()).toThrow('MAIL_FROM');
-    expect(() => resendMailConfig()).not.toThrow('victim@example.com');
+    expect(() => resendConfig()).toThrow('MAIL_FROM');
+    expect(() => resendConfig()).not.toThrow('victim@example.com');
   });
 
   it.each(['', ' ', 'invalid', 're_key\r\nsecret'])('rejects an invalid API key without revealing it', (key) => {
     vi.stubEnv('RESEND_API_KEY', key);
 
-    expect(() => resendMailConfig()).toThrow('Invalid RESEND_API_KEY');
-    expect(() => resendMailConfig()).not.toThrow('secret');
+    expect(() => resendConfig()).toThrow('Invalid RESEND_API_KEY');
+    expect(() => resendConfig()).not.toThrow('secret');
   });
 
   it('reports invalid settings together without including their values', () => {
@@ -58,22 +58,22 @@ describe('Resend mail configuration', () => {
     vi.stubEnv('RESEND_API_KEY', 'private-key-value');
     vi.stubEnv('RESEND_TIMEOUT_MS', '1.5');
 
-    expect(() => resendMailConfig()).toThrow('RESEND_BASE_URL');
-    expect(() => resendMailConfig()).toThrow('RESEND_API_KEY');
-    expect(() => resendMailConfig()).toThrow('RESEND_TIMEOUT_MS');
-    expect(() => resendMailConfig()).not.toThrow(/private-endpoint-value|private-key-value/);
+    expect(() => resendConfig()).toThrow('RESEND_BASE_URL');
+    expect(() => resendConfig()).toThrow('RESEND_API_KEY');
+    expect(() => resendConfig()).toThrow('RESEND_TIMEOUT_MS');
+    expect(() => resendConfig()).not.toThrow(/private-endpoint-value|private-key-value/);
   });
 
   it.each(['', ' ', '0', '-1', '1.5', 'NaN', '60001', '100ms', '1e3', '0x10', '+1'])('rejects invalid timeout %j', (timeout) => {
     vi.stubEnv('RESEND_TIMEOUT_MS', timeout);
 
-    expect(() => resendMailConfig()).toThrow('RESEND_TIMEOUT_MS');
+    expect(() => resendConfig()).toThrow('RESEND_TIMEOUT_MS');
   });
 
   it.each(['1', '60000'])('accepts timeout boundary %s as a number', (timeout) => {
     vi.stubEnv('RESEND_TIMEOUT_MS', timeout);
 
-    expect(resendMailConfig().options.timeoutMs).toBe(Number(timeout));
+    expect(resendConfig().options.timeoutMs).toBe(Number(timeout));
   });
 
   it.each([
@@ -91,8 +91,8 @@ describe('Resend mail configuration', () => {
   ])('rejects unsafe endpoint %s', (url) => {
     vi.stubEnv('RESEND_BASE_URL', url);
 
-    expect(() => resendMailConfig()).toThrow('RESEND_BASE_URL');
-    expect(() => resendMailConfig()).not.toThrow('secret');
+    expect(() => resendConfig()).toThrow('RESEND_BASE_URL');
+    expect(() => resendConfig()).not.toThrow('secret');
   });
 
   const httpCases = [
@@ -108,7 +108,7 @@ describe('Resend mail configuration', () => {
     vi.stubEnv('NODE_ENV', testCase.nodeEnv);
     vi.stubEnv('RESEND_BASE_URL', testCase.baseUrl);
 
-    expect(() => resendMailConfig()).toThrow('RESEND_BASE_URL');
+    expect(() => resendConfig()).toThrow('RESEND_BASE_URL');
   });
 
   it.each([
@@ -121,12 +121,12 @@ describe('Resend mail configuration', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('RESEND_BASE_URL', baseUrl);
 
-    expect(resendMailConfig().options.baseUrl).toBe(new URL(baseUrl).origin);
+    expect(resendConfig().options.baseUrl).toBe(new URL(baseUrl).origin);
   });
 
   it('rejects SDK debug logging that could disclose provider errors', () => {
     vi.stubEnv('RESEND_DEBUG', 'true');
 
-    expect(() => resendMailConfig()).toThrow('RESEND_DEBUG');
+    expect(() => resendConfig()).toThrow('RESEND_DEBUG');
   });
 });
