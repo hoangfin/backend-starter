@@ -4,7 +4,11 @@ import {
   Wait
 } from 'testcontainers';
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { type TestResources } from './types.js';
+
+const execFileAsync = promisify(execFile);
 
 export const s3 = {
   AWS_ACCESS_KEY_ID: 'test-s3-access-key',
@@ -26,20 +30,7 @@ export async function startStorage(resources: TestResources): Promise<StartedTes
       '-s3.autoCreateBucket=false'
     ])
     .withExposedPorts(8333)
-    .withCopyFilesToContainer([{
-      source: './docker/seaweedfs/init.sh',
-      target: '/setup/init.sh'
-    }])
-    .withHealthCheck({
-      test: [
-        'CMD-SHELL',
-        'test -f /tmp/seaweedfs-initialized && curl -s --max-time 2 -o /dev/null -w "%{http_code}" http://127.0.0.1:8333/ | grep -qx 403'
-      ],
-      interval: 1_000,
-      timeout: 3_000,
-      retries: 60
-    })
-    .withWaitStrategy(Wait.forListeningPorts())
+    .withWaitStrategy(Wait.forHttp('/', 8333).forStatusCode(403))
     .start();
 
   resources.containers.push(seaweedfs);
@@ -53,9 +44,14 @@ export async function startStorage(resources: TestResources): Promise<StartedTes
 }
 
 async function initializeStorage(container: StartedTestContainer): Promise<void> {
-  const result = await container.exec(['/bin/sh', '/setup/init.sh']);
+  const s3Endpoint = `http://${container.getHost()}:${container.getMappedPort(8333)}`;
 
-  if (result.exitCode !== 0) {
-    throw new Error(`SeaweedFS initialization failed: ${result.output}`);
-  }
+  await execFileAsync(process.execPath, ['./scripts/init/050.storage.mjs'], {
+    env: {
+      ...process.env,
+      ...s3,
+      S3_ENDPOINT: s3Endpoint,
+      S3_FORCE_PATH_STYLE: 'true'
+    }
+  });
 }

@@ -118,11 +118,8 @@ services:
       - '8333:8333'
     volumes:
       - seaweedfs-data:/data
-      - ./docker/seaweedfs/init.sh:/setup/init.sh:ro
-    post_start:
-      - command: /bin/sh /setup/init.sh
     healthcheck:
-      test: ['CMD-SHELL', 'test -f /tmp/seaweedfs-initialized && curl -s --max-time 2 -o /dev/null -w "%{http_code}" http://127.0.0.1:8333/ | grep -qx 403']
+      test: ['CMD-SHELL', 'curl -s --max-time 2 -o /dev/null -w "%{http_code}" http://127.0.0.1:8333/ | grep -qx 403']
       interval: 5s
       timeout: 3s
       retries: 10

@@ -11,8 +11,8 @@ volume.
 `scripts/bootstrap.mjs` builds the project, then runs the remaining `.mjs` files
 in `scripts/init/` sequentially in filename order, stopping if a step fails.
 Use a three-digit numeric prefix (`001.database.mjs`, `010.debezium.mjs`,
-`015.outbox.mjs`) to define their order and leave room for additional steps.
-Compose handles [S3 resource setup](storage.md) inside the SeaweedFS container through its `post_start` hook. After
+`015.outbox.mjs`, `050.storage.mjs`) to define their order and leave room for additional steps.
+`050.storage.mjs` handles [S3 resource setup](storage.md) after outbox initialization. After
 `001.database.mjs` finishes migrations and seeding, `010.debezium.mjs` creates a
 dedicated replication login if missing. It grants the login access to the database
 and the `public` schema.

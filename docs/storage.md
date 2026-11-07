@@ -1,38 +1,42 @@
 # Storage setup
 
-Compose mounts `docker/seaweedfs/init.sh` into the SeaweedFS container and invokes
-it through `post_start`, keeping the image's normal entrypoint. This requires
-Docker Compose 2.30 or later.
+Compose starts SeaweedFS with its normal entrypoint and a persistent data volume.
+Its healthcheck waits for the S3 API to respond with `403` to an unsigned root
+request. This confirms service readiness; application bootstrap provisions the
+bucket and its public-read policy afterward.
 
-The script waits up to 60 seconds for the local master, filer, and S3 endpoints.
-It creates `S3_BUCKET` when absent and attaches an IAM policy to the anonymous
-identity granting only `s3:GetObject` under `public/*`. Existing objects and
-bucket metadata are preserved. No separate setup service, AWS CLI image, or
-backend Node dependencies are required.
-
-Start infrastructure and wait for readiness:
+Start infrastructure, then initialize application resources and run the API:
 
 ```bash
 docker compose up -d --wait
+npm run start:dev
 ```
 
-The healthcheck requires both a responding S3 API and the readiness marker written
-only after successful initialization. The script removes that marker before each
-attempt, so failed setup cannot report healthy. To explicitly repeat setup:
+The `prestart:dev` hook runs `scripts/bootstrap.mjs`, which executes the `.mjs`
+files in `scripts/init/` in filename order. `050.storage.mjs` waits for S3 with a
+60-second readiness deadline, creates `S3_BUCKET` if missing, and applies a bucket
+policy allowing anonymous `s3:GetObject` only under `public/*`. Existing objects
+and their metadata are preserved. Initialization errors stop bootstrap before
+the API watcher starts.
+
+To repeat storage setup without building or starting the application:
 
 ```bash
-docker compose exec seaweedfs /bin/sh /setup/init.sh
+node --env-file-if-exists=.env ./scripts/init/050.storage.mjs
 ```
 
-The script reads `S3_BUCKET` from the container environment and connects to the
-master at `localhost:9333` and filer at `localhost:8888`. The backend's S3 endpoint
-and credentials remain configured independently.
+The script uses the installed AWS SDK and reads `S3_ENDPOINT`, `S3_REGION`,
+`S3_BUCKET`, and `S3_FORCE_PATH_STYLE` from the environment. Credentials use the
+SDK's normal credential resolution, including `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY` from `.env`.
 
 Backend settings and validation live in `src/infrastructure/s3/s3.config.ts`.
 Runtime operations live in `src/modules/storage/`, with the S3 implementation
-under `providers/s3/`. Backend startup does not provision storage. Production
-resources and policies must be supplied by production infrastructure setup before
-the backend uses them.
+under `providers/s3/`. Production resources and policies must be provisioned
+before starting the production backend; production startup does not execute
+development bootstrap.
 
-The storage E2E suite invokes the same script inside its single SeaweedFS container
-and repeats initialization to verify an existing bucket is supported.
+The storage E2E fixture runs `scripts/init/050.storage.mjs` from the host against
+its isolated SeaweedFS container. It repeats initialization to verify that an
+existing bucket is supported. Neither Compose nor the fixture depends on files
+under `docker/`.
