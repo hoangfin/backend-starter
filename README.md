@@ -76,6 +76,15 @@ $ npm run start:prod
 Swagger UI is available at `/api/docs`, and the OpenAPI JSON document at `/api/docs-json`. Both use the same host and
 port as the app. The documented API routes include the `/api/v1` prefix.
 
+Run this command while the app is running to generate TypeScript types from the OpenAPI document.
+
+```bash
+npm run contract:generate -- http://127.0.0.1:3000/api/docs-json
+```
+
+The command writes `packages/api-client/src/generated/schema.d.ts`. You can import the generated types from
+`@backend-starter/api-client`. Use the running app's port if it differs from `3000`.
+
 Mail delivery uses Resend; see [mail setup](docs/mail.md) for API keys, sender verification, retries, and manually run live tests.
 
 ## Formatting

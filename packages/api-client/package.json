@@ -1,0 +1,14 @@
+{
+  "name": "@backend-starter/api-client",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "types": "./src/generated/schema.d.ts",
+  "scripts": {
+    "generate": "openapi-typescript --output src/generated/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

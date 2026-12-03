@@ -6,8 +6,10 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "workspaces": ["packages/api-client"],
   "scripts": {
     "build": "nest build",
+    "contract:generate": "npm run generate --workspace @backend-starter/api-client --",
     "deploy": "nest deploy",
     "format": "oxfmt --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "oxfmt --check \"src/**/*.ts\" \"test/**/*.ts\"",
