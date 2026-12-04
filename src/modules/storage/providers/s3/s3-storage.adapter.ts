@@ -31,7 +31,7 @@ export class S3StorageAdapter implements StorageAdapter {
     private readonly client: S3Client,
   ) {}
 
-  async putObject(input: Required<PutObjectInput>): Promise<void> {
+  async putObject(input: Required<PutObjectInput>, signal?: AbortSignal): Promise<void> {
     const { key, body, contentType, cacheControl } = input;
 
     const putObjectCommand = new PutObjectCommand({
@@ -42,16 +42,20 @@ export class S3StorageAdapter implements StorageAdapter {
       CacheControl: cacheControl,
     });
 
-    await call('Failed to store object', () => this.client.send(putObjectCommand));
+    await call('Failed to store object', () => signal
+      ? this.client.send(putObjectCommand, { abortSignal: signal })
+      : this.client.send(putObjectCommand));
   }
 
-  async deleteObject(key: string): Promise<void> {
+  async deleteObject(key: string, signal?: AbortSignal): Promise<void> {
     const deleteObjectCommand = new DeleteObjectCommand({
       Bucket: this.config.options.bucket,
       Key: key,
     });
 
-    await call('Failed to delete object', () => this.client.send(deleteObjectCommand));
+    await call('Failed to delete object', () => signal
+      ? this.client.send(deleteObjectCommand, { abortSignal: signal })
+      : this.client.send(deleteObjectCommand));
   }
 
   buildPublicUrl(urlPath: string): string {
