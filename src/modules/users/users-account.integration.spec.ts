@@ -191,6 +191,36 @@ describe('User account lifecycle (PostgreSQL integration)', () => {
     });
   });
 
+  it('upgrades a database that applied the original users migration', async () => {
+    const id = randomUUID();
+    const em = orm.em.fork();
+    await em.begin();
+
+    try {
+      await em.execute('alter table "user" drop column "disabled_by", drop column "disabled_at"');
+
+      await em.execute(
+        'update "mikro_orm_migrations" set "name" = ? where "name" = ?',
+        ['Migration20261006170005_users', 'Migration20261204162000_users']
+      );
+
+      await em.execute(
+        `insert into "user" (id, email, status, created_at, updated_at) values (?, ?, 'disabled', now(), now())`,
+        [id, `${id}@example.com`]
+      );
+
+      await orm.migrator.up({ transaction: em.getTransactionContext() });
+
+      await expect(em.findOne(User, id)).resolves.toMatchObject({
+        status: 'disabled',
+        disabledBy: 'admin',
+        disabledAt: null
+      });
+    } finally {
+      await em.rollback();
+    }
+  });
+
   it.each(['self', 'admin'] as const)('stores the %s disabling authority and timestamp directly', async (disabledBy) => {
     const id = randomUUID();
     const disabledAt = new Date('2026-10-30T21:59:12.000Z');

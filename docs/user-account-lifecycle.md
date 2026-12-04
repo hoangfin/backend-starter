@@ -52,9 +52,9 @@ The lifecycle does not create, revoke or revive credential-provider sessions or 
 
 ## Migration
 
-`Migration20261006170005_users` creates the complete users schema, including nullable `disabled_by` and `disabled_at` columns. Its checks allow only `self`, `admin`, or `null` as the disabling authority and enforce consistency with account status. Rollback drops `user_identity` before `user`.
+`Migration20261204162000_users` creates the users schema on fresh databases, including nullable `disabled_by` and `disabled_at` columns. Its checks allow only `self`, `admin`, or `null` as the disabling authority and enforce consistency with account status. Rollback on a fresh database drops `user_identity` before `user`.
 
-The initial migration includes the lifecycle fields and constraints for fresh databases. Databases that already applied an earlier version without those fields require a forward migration; running `migration:up` does not reapply an executed migration.
+On databases that applied the original users migration, the consolidated migration adds any missing lifecycle columns and constraints. Existing disabled accounts with unknown disabling authority require an administrator to restore them. The disable timestamp stays `null` when it is unknown. Rolling back the consolidated migration on these databases retains the existing tables and lifecycle data.
 
 Apply migrations through the normal deployment migration process:
 
