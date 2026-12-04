@@ -10,18 +10,24 @@ const DEFAULT_CACHE_CONTROL = 'no-cache';
 export class StorageService {
   constructor(private readonly storageAdapter: StorageAdapter) {}
 
-  async putObject(input: PutObjectInput): Promise<void> {
+  async putObject(input: PutObjectInput, signal?: AbortSignal): Promise<void> {
     const { key, cacheControl = DEFAULT_CACHE_CONTROL, ...object } = input;
 
-    await this.storageAdapter.putObject({
+    const data = {
       ...object,
       key: StorageKey.parse(key).value,
       cacheControl,
-    });
+    };
+    return signal
+      ? this.storageAdapter.putObject(data, signal)
+      : this.storageAdapter.putObject(data);
   }
 
-  async deleteObject(key: string): Promise<void> {
-    await this.storageAdapter.deleteObject(StorageKey.parse(key).value);
+  async deleteObject(key: string, signal?: AbortSignal): Promise<void> {
+    const canonicalKey = StorageKey.parse(key).value;
+    return signal
+      ? this.storageAdapter.deleteObject(canonicalKey, signal)
+      : this.storageAdapter.deleteObject(canonicalKey);
   }
 
   buildPublicUrl(key: string): string {
