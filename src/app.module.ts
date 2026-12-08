@@ -18,14 +18,11 @@ import {
   ThrottlerModule
 } from '@nestjs/throttler';
 
-import { AuthenticationModule } from '@nestjs/authentication';
-import { AuthorizationModule } from '@nestjs/authorization';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { HealthModule } from './modules/health/health.module.js';
-import { UsersModule } from './modules/users/users.module.js';
 import mikroOrmConfig from './mikro-orm.config.js';
 import { OutboxModule } from './modules/outbox/outbox.module.js';
 import kafkaConfig from './infrastructure/kafka/kafka.config.js';
@@ -60,8 +57,7 @@ import s3Config from './infrastructure/s3/s3.config.js';
       }),
     }),
     OutboxModule,
-    HealthModule,
-    UsersModule
+    HealthModule
   ],
   controllers: [AppController],
   providers: [

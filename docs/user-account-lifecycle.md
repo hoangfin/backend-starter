@@ -1,5 +1,7 @@
 # User account lifecycle
 
+`UsersModule` is inactive. The app does not register its routes or seed sample users. The source and tests remain in the repository, and MikroORM still discovers the user entities to preserve migration compatibility. Wire up authentication and authorization before re-enabling the module.
+
 The users module owns account status, disabling authority, and restoration. Account status and the authority that disabled it determine whether the owner can restore access.
 
 | Status | `disabledBy` | Restoration |
@@ -63,6 +65,8 @@ npm run migration:up
 ```
 
 ## Validation
+
+The commands below describe the legacy suite. Restore its auth integration and remove the test exclusions before running it.
 
 ```bash
 npm test -- src/modules/users --exclude '**/users.repository.spec.ts' --exclude '**/*.integration.spec.ts'

@@ -3,8 +3,6 @@ import {
   Get
 } from '@nestjs/common';
 
-import { Public } from '@nestjs/authentication';
-
 import {
   HealthCheck,
   HealthCheckService,
@@ -12,7 +10,6 @@ import {
   type HealthCheckResult,
 } from '@nestjs/terminus';
 
-@Public()
 @Controller('health')
 export class HealthController {
   constructor(

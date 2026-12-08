@@ -1,5 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    "test/authentication.e2e-spec.ts",
+    "test/authorization.e2e-spec.ts",
+    "test/users.e2e-spec.ts"
+  ],
   "plugins": ["typescript", "unicorn", "oxc", "import"],
   "options": {
     "typeAware": true

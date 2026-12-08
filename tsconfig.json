@@ -19,5 +19,20 @@
     "strict": true,
     "strictPropertyInitialization": false,
     "types": ["vitest/globals", "node"]
-  }
+  },
+  "include": ["**/*"],
+  "files": [
+    "src/modules/users/entities/user.entity.ts",
+    "src/modules/users/entities/user-identity.entity.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/augmentations.d.ts",
+    "src/modules/users",
+    "src/seeders/UsersSeeder.ts",
+    "test/authentication.e2e-spec.ts",
+    "test/authorization.e2e-spec.ts",
+    "test/users.e2e-spec.ts"
+  ]
 }

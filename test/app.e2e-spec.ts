@@ -21,6 +21,13 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer()).get('/api/v1').expect(200).expect('Hello World!');
   });
 
+  it.each(['/api/v1/users/me', '/api/v1/admin/users'])(
+    'does not serve the inactive users route %s',
+    async (path) => {
+      await request(app.getHttpServer()).get(path).expect(404);
+    }
+  );
+
   it('limits each client IP to 100 requests per minute on each endpoint', async () => {
     app.set('trust proxy', 'loopback');
     await app.listen(0, '127.0.0.1');

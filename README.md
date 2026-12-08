@@ -57,8 +57,7 @@ BullMQ and Redis connection settings are configured for feature queues. See the 
 
 ## Database seeding
 
-Development startup seeds sample users automatically. Run `npm run seed:run` to seed manually. Seed definitions live
-in [src/seeders/](src/seeders/).
+Development startup runs the default seeder, which currently has no seed data. The [users module](docs/user-account-lifecycle.md) and its sample user seeder are inactive.
 
 ## Compile and run the project
 
