@@ -1,5 +1,6 @@
 import {
   Module,
+  StandardSchemaValidationPipe,
   ValidationPipe
 } from '@nestjs/common';
 
@@ -73,6 +74,10 @@ import s3Config from './infrastructure/s3/s3.config.js';
         forbidNonWhitelisted: true,
         transform: true,
       }),
+    },
+    {
+      provide: APP_PIPE,
+      useClass: StandardSchemaValidationPipe,
     },
   ],
 })
